@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04060c">
+<title>María</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#04060c;color:#e6f6ff;font-family:'Space Grotesk',system-ui,sans-serif}
+button,input{font-family:inherit}
+.mono{font-family:'JetBrains Mono',monospace;letter-spacing:2px}
+#app{max-width:560px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:radial-gradient(ellipse 120% 45% at 50% 18%,#0b1d33 0%,#060a14 60%,#04060c 100%)}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0}
+.brand{display:flex;align-items:center;gap:10px;font-size:13px;color:#9fe9ff}
+.dot{width:8px;height:8px;border-radius:50%;background:#4fd6ff;box-shadow:0 0 10px #4fd6ff}
+.icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid rgba(127,227,255,.25);background:rgba(10,30,50,.5);color:#9fe9ff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#orbWrap{position:relative;height:210px;flex-shrink:0;display:flex;justify-content:center}
+#orb{width:260px;height:210px}
+#status{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:11px;color:#8fb8cc}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:6px 16px 10px;scrollbar-width:none;flex-shrink:0}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;height:36px;padding:0 12px;border-radius:18px;border:1px solid rgba(127,227,255,.25);background:rgba(6,20,36,.7);color:#e6f6ff;font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer}
+.chip i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.chip.on{background:rgba(20,40,64,.95)}
+.tabs{display:flex;gap:6px;margin:0 16px 8px;padding:4px;border-radius:12px;background:rgba(10,26,46,.6);border:1px solid rgba(127,227,255,.15);flex-shrink:0}
+.tabs button{flex:1;height:38px;border:none;border-radius:9px;background:transparent;color:#b9d9e8;font-size:13px;font-weight:600;cursor:pointer}
+.tabs button.on{background:#4fd6ff;color:#04121f}
+main{flex:1;min-height:0;overflow:auto;padding:0 16px 10px}
+.group{font-size:11px;color:#8fb8cc;margin:12px 2px 6px}
+.task{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 10px;border-radius:14px;background:rgba(12,32,54,.55);border:1px solid rgba(127,227,255,.12);margin-bottom:6px}
+.task .bar{width:3px;align-self:stretch;border-radius:2px}
+.task .tx{flex:1;min-width:0}
+.task .t1{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task .t2{font-size:11px;color:#8fb8cc;margin-top:2px}
+.task.done .t1{text-decoration:line-through;opacity:.5}
+.chk{width:30px;height:30px;border-radius:50%;border:2px solid #4fd6ff;background:transparent;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#04121f}
+.task.done .chk{background:#4fd6ff}
+.del{width:36px;height:36px;border:none;background:transparent;color:#5d7a8a;font-size:18px;cursor:pointer;border-radius:10px}
+.empty{color:#8fb8cc;font-size:14px;text-align:center;padding:30px 10px;line-height:1.5}
+.msg{max-width:85%;padding:10px 14px;margin-bottom:10px;font-size:15px;line-height:1.45;white-space:pre-wrap}
+.msg.me{margin-left:auto;background:#13416a;border-radius:16px 16px 4px 16px}
+.msg.ai{background:rgba(10,28,48,.75);border:1px solid rgba(127,227,255,.18);border-radius:16px 16px 16px 4px}
+.msg.err{border-color:#f59e9e;color:#fbd0d0}
+footer{padding:10px 14px calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;flex-shrink:0}
+#txt{flex:1;min-width:0;height:50px;border-radius:25px;border:1px solid rgba(127,227,255,.3);background:rgba(8,24,42,.85);color:#e6f6ff;font-size:15px;padding:0 18px;outline:none}
+#mic{width:54px;height:54px;border-radius:50%;border:none;color:#04121f;display:flex;align-items:center;justify-content:center;cursor:pointer;background:radial-gradient(circle at 40% 35%,#c4f3ff,#4fd6ff 45%,#1e6fb8);box-shadow:0 0 22px rgba(79,214,255,.55)}
+#mic.listen{background:radial-gradient(circle at 40% 35%,#eafff7,#34d399 45%,#0f766e)}
+#setup{position:fixed;inset:0;background:#04060c;display:none;align-items:center;justify-content:center;padding:24px;z-index:5}
+#setup .card{width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px}
+#setup label{font-size:12px;color:#8fb8cc;display:flex;flex-direction:column;gap:6px}
+#setup input{height:48px;border-radius:12px;border:1px solid rgba(127,227,255,.3);background:rgba(8,24,42,.85);color:#e6f6ff;padding:0 14px;font-size:14px}
+.btn{height:48px;border-radius:24px;border:none;background:#4fd6ff;color:#04121f;font-size:15px;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;border:1px solid rgba(127,227,255,.35);color:#9fe9ff;font-weight:500}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand mono"><span class="dot"></span><span>MARÍA</span><span id="areaLbl" style="color:#9fe9ff">· TODO</span></div>
+    <div style="display:flex;gap:8px">
+      <button class="icon-btn" id="vozBtn" aria-label="Voz encendida o apagada"></button>
+      <button class="icon-btn" id="cfgBtn" aria-label="Conexión">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="orbWrap"><canvas id="orb" width="520" height="420" aria-hidden="true"></canvas><div id="status" class="mono"></div></div>
+  <div class="chips" id="chips"></div>
+  <div class="tabs" role="tablist">
+    <button id="tabHoy" class="on" role="tab">Hoy</button>
+    <button id="tabChat" role="tab">Platicar</button>
+  </div>
+  <main id="panelHoy"></main>
+  <main id="panelChat" hidden></main>
+
+  <footer>
+    <label for="txt" class="sr">Escribe a María</label>
+    <input id="txt" placeholder="Dile algo a María…" autocomplete="off" enterkeyhint="send">
+    <button id="mic" aria-label="Hablar con María">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+  </footer>
+</div>
+
+<div id="setup">
+  <div class="card">
+    <div class="mono" style="font-size:12px;color:#9fe9ff">CONECTAR CON TU SERVIDOR</div>
+    <div style="font-size:22px;font-weight:600">Hola Rubén, soy María.</div>
+    <div style="font-size:14px;color:#b9d9e8;line-height:1.5">Pega la dirección de tu Apps Script y la clave que te dio la instalación. Solo se pide una vez en cada dispositivo.</div>
+    <label>Dirección del servidor (termina en /exec)<input id="cfgUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label>Clave<input id="cfgTok" placeholder="La clave del registro de setup()"></label>
+    <div id="cfgMsg" style="font-size:13px;color:#f59e9e;min-height:18px"></div>
+    <button class="btn" id="cfgOk">Conectar</button>
+    <button class="btn ghost" id="cfgCancel">Cancelar</button>
+  </div>
+</div>
+
+<script>
+/* ───── Configuración y conexión ───── */
+const $ = (id) => document.getElementById(id);
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+let CFG = store.get('maria-cfg', {});
+
+async function api(action, data) {
+  const r = await fetch(CFG.url, { method: 'POST', body: JSON.stringify({ token: CFG.token, action, data }) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Error del servidor');
+  return j.data;
+}
+
+function abrirSetup(msg) {
+  $('cfgUrl').value = CFG.url || ''; $('cfgTok').value = CFG.token || '';
+  $('cfgMsg').textContent = msg || ''; $('cfgCancel').hidden = !CFG.url;
+  $('setup').style.display = 'flex';
+}
+$('cfgBtn').onclick = () => abrirSetup();
+$('cfgCancel').onclick = () => { $('setup').style.display = 'none'; };
+$('cfgOk').onclick = async () => {
+  const url = $('cfgUrl').value.trim(), token = $('cfgTok').value.trim();
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) { $('cfgMsg').textContent = 'La dirección debe empezar con https://script.google.com y terminar en /exec'; return; }
+  $('cfgMsg').style.color = '#9fe9ff'; $('cfgMsg').textContent = 'Conectando…';
+  const prev = CFG; CFG = { url, token };
+  try { await api('ping'); store.set('maria-cfg', CFG); $('setup').style.display = 'none'; cargarTareas(); decir('Listo Rubén, ya estamos conectados.'); }
+  catch (e) { CFG = prev; $('cfgMsg').style.color = '#f59e9e'; $('cfgMsg').textContent = 'No pude conectar: ' + e.message; }
+};
+
+/* ───── Áreas ───── */
+const AREAS = {
+  todo: { n: 'Todo', c: '#7fe3ff' }, trabajo: { n: 'Trabajo', c: '#4fd6ff' }, escuela: { n: 'Escuela', c: '#e0607f' },
+  personal: { n: 'Personal', c: '#4ade80' }, iglesia: { n: 'Iglesia', c: '#fbbf24' }, aprendizaje: { n: 'Aprender', c: '#cbd5e1' }, ingles: { n: 'Inglés', c: '#f87171' }
+};
+let filtro = 'todo';
+function pintarChips() {
+  $('chips').innerHTML = '';
+  Object.keys(AREAS).forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (filtro === k ? ' on' : ''); b.style.borderColor = filtro === k ? AREAS[k].c : '';
+    b.innerHTML = `<i style="background:${AREAS[k].c}"></i>${AREAS[k].n}`;
+    b.onclick = () => { filtro = k; ponerArea(k); pintarChips(); pintarTareas(); };
+    $('chips').appendChild(b);
+  });
+}
+function ponerArea(k) {
+  if (!AREAS[k]) k = 'todo';
+  orb.setArea(k);
+  $('areaLbl').textContent = '· ' + AREAS[k].n.toUpperCase(); $('areaLbl').style.color = AREAS[k].c;
+}
+
+/* ───── Tareas ───── */
+let tareas = store.get('maria-tareas', []);
+const hoyStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+async function cargarTareas() {
+  if (!CFG.url) return;
+  try { tareas = await api('tareas', {}); store.set('maria-tareas', tareas); pintarTareas(); }
+  catch (e) { if (/Clave/.test(e.message)) abrirSetup('La clave ya no es válida.'); }
+}
+function esc(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function fechaBonita(f, h) {
+  if (!f) return h || '';
+  const hoy = hoyStr(), m = new Date(Date.now() + 864e5), man = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0');
+  const d = f === hoy ? 'Hoy' : f === man ? 'Mañana' : new Date(f + 'T12:00').toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+  return d + (h ? ' · ' + h : '');
+}
+function pintarTareas() {
+  const hoy = hoyStr(), lista = tareas.filter(t => filtro === 'todo' || t.area === filtro);
+  const grupos = [
+    ['ATRASADAS', lista.filter(t => t.estado === 'pendiente' && t.fecha && t.fecha < hoy)],
+    ['HOY', lista.filter(t => t.estado === 'pendiente' && t.fecha === hoy)],
+    ['PRÓXIMAS', lista.filter(t => t.estado === 'pendiente' && t.fecha > hoy)],
+    ['SIN FECHA', lista.filter(t => t.estado === 'pendiente' && !t.fecha)],
+    ['HECHAS HOY', lista.filter(t => t.estado === 'completada')]
+  ];
+  const p = $('panelHoy'); p.innerHTML = '';
+  if (!lista.length) { p.innerHTML = '<div class="empty">No hay nada aquí todavía.<br>Dile a María: “Agéndame revisar el UPH mañana a las 3”.</div>'; return; }
+  grupos.forEach(([titulo, ts]) => {
+    if (!ts.length) return;
+    p.insertAdjacentHTML('beforeend', `<div class="group mono">${titulo} · ${ts.length}</div>`);
+    ts.forEach(t => {
+      const a = AREAS[t.area] || AREAS.personal, el = document.createElement('div');
+      el.className = 'task' + (t.estado === 'completada' ? ' done' : '');
+      el.innerHTML = `<span class="bar" style="background:${a.c};box-shadow:0 0 8px ${a.c}"></span>
+        <button class="chk" aria-label="Marcar como hecha">${t.estado === 'completada' ? '✓' : ''}</button>
+        <div class="tx"><div class="t1">${esc(t.titulo)}</div><div class="t2">${a.n}${t.fecha || t.hora ? ' · ' + esc(fechaBonita(t.fecha, t.hora)) : ''}</div></div>
+        <button class="del" aria-label="Borrar tarea">×</button>`;
+      el.querySelector('.chk').onclick = () => marcar(t);
+      el.querySelector('.del').onclick = () => borrar(t);
+      p.appendChild(el);
+    });
+  });
+}
+async function marcar(t) {
+  const nuevo = t.estado === 'completada' ? 'pendiente' : 'completada';
+  t.estado = nuevo; pintarTareas(); store.set('maria-tareas', tareas);
+  try { await api('actualizarTarea', { id: t.id, estado: nuevo }); } catch (e) { t.estado = nuevo === 'completada' ? 'pendiente' : 'completada'; pintarTareas(); }
+}
+async function borrar(t) {
+  if (!confirm('¿Borrar “' + t.titulo + '”?')) return;
+  tareas = tareas.filter(x => x !== t); pintarTareas();
+  try { await api('borrarTarea', { id: t.id }); } catch (e) { cargarTareas(); }
+  store.set('maria-tareas', tareas);
+}
+
+/* ───── Conversación ───── */
+let hist = store.get('maria-hist', []);
+function pintarMsg(rol, texto, err) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + (rol === 'ruben' ? 'me' : 'ai') + (err ? ' err' : ''); d.textContent = texto;
+  $('panelChat').appendChild(d); $('panelChat').scrollTop = 1e9;
+}
+hist.slice(-20).forEach(h => pintarMsg(h.rol, h.texto));
+if (!hist.length) pintarMsg('maria', 'Hola Rubén. Pídeme lo que necesites: agendar, recordarte cosas o platicar de un tema.');
+
+function verTab(chat) {
+  $('tabHoy').classList.toggle('on', !chat); $('tabChat').classList.toggle('on', chat);
+  $('panelHoy').hidden = chat; $('panelChat').hidden = !chat;
+  if (chat) $('panelChat').scrollTop = 1e9;
+}
+$('tabHoy').onclick = () => verTab(false);
+$('tabChat').onclick = () => verTab(true);
+
+let ocupado = false;
+async function enviar(texto) {
+  texto = (texto || '').trim(); if (!texto || ocupado) return;
+  if (!CFG.url) { abrirSetup(); return; }
+  ocupado = true; $('txt').value = ''; verTab(true);
+  pintarMsg('ruben', texto); estado('PENSANDO…'); orb.mode = 'thinking';
+  try {
+    const r = await api('chat', { mensaje: texto, historial: hist.slice(-10) });
+    hist.push({ rol: 'ruben', texto }, { rol: 'maria', texto: r.texto }); hist = hist.slice(-40); store.set('maria-hist', hist);
+    pintarMsg('maria', r.texto); if (r.area) ponerArea(r.area);
+    if ((r.cambios || []).indexOf('tareas') >= 0) cargarTareas();
+    decir(r.texto);
+  } catch (e) {
+    pintarMsg('maria', 'No pude responder: ' + e.message, true); orb.mode = 'idle'; estado('');
+  }
+  ocupado = false;
+}
+$('txt').addEventListener('keydown', e => { if (e.key === 'Enter') enviar($('txt').value); });
+
+/* ───── Voz: escuchar ───── */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, escuchando = false;
+$('mic').onclick = () => {
+  if (orb.mode === 'speaking') { callar(); return; }
+  if ($('txt').value.trim() && !escuchando) { enviar($('txt').value); return; }
+  if (!SR) { $('txt').placeholder = 'Este navegador no deja usar el micrófono; escribe aquí.'; $('txt').focus(); return; }
+  if (escuchando) { rec.stop(); return; }
+  rec = new SR(); rec.lang = 'es-MX'; rec.interimResults = true; rec.continuous = false;
+  let final = '';
+  rec.onstart = () => { escuchando = true; $('mic').classList.add('listen'); orb.mode = 'listening'; estado('TE ESTOY ESCUCHANDO…'); };
+  rec.onresult = (e) => { let t = ''; for (const r of e.results) t += r[0].transcript; $('txt').value = t; final = t; };
+  rec.onerror = () => {};
+  rec.onend = () => { escuchando = false; $('mic').classList.remove('listen'); if (orb.mode === 'listening') orb.mode = 'idle'; estado(''); if (final.trim()) enviar(final); };
+  rec.start();
+};
+
+/* ───── Voz: hablar ───── */
+let vozOn = store.get('maria-voz-on', true);
+function pintarVozBtn() {
+  $('vozBtn').innerHTML = vozOn
+    ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>'
+    : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>';
+}
+$('vozBtn').onclick = () => { vozOn = !vozOn; store.set('maria-voz-on', vozOn); pintarVozBtn(); if (!vozOn) callar(); };
+pintarVozBtn();
+
+function elegirVoz(u) {
+  let all = []; try { all = speechSynthesis.getVoices(); } catch (e) {}
+  const fem = /dalia|paloma|elvira|ximena|sabina|paulina|m[oó]nica|helena|lupe|camila|renata|ava|jenny|aria|emma|samantha|zira|\bfemale\b|mujer|google espa[nñ]ol/i;
+  const male = /\bmale\b|jorge|pablo|ra[uú]l|alvaro|diego|guy|davis|andrew|brian|christopher|eric|roger|hombre/i;
+  const score = v => (/multilingual/i.test(v.name) ? 6 : 0) + (/natural|neural|online|premium|enhanced/i.test(v.name) ? 4 : 0) + (fem.test(v.name) ? 3 : 0) - (male.test(v.name) ? 20 : 0) + (/es-MX/i.test(v.lang) ? 2 : 0);
+  const v = all.filter(x => /^es/i.test(x.lang) || /multilingual/i.test(x.name)).sort((a, b) => score(b) - score(a))[0];
+  u.lang = v ? v.lang : 'es-MX'; if (v) u.voice = v; u.rate = 0.97; u.pitch = 1.08;
+}
+function decir(texto) {
+  if (!vozOn || !window.speechSynthesis) { orb.mode = 'idle'; estado(''); return; }
+  try {
+    const u = new SpeechSynthesisUtterance(texto); elegirVoz(u);
+    u.onstart = () => { orb.mode = 'speaking'; estado('MARÍA ESTÁ HABLANDO · TOCA EL MICRÓFONO PARA CALLARLA'); };
+    u.onboundary = () => { orb.bump = 1; };
+    u.onend = u.onerror = () => { orb.mode = 'idle'; estado(''); };
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch (e) { orb.mode = 'idle'; }
+}
+function callar() { try { speechSynthesis.cancel(); } catch (e) {} orb.mode = 'idle'; estado(''); }
+function estado(t) { $('status').textContent = t; }
+
+/* ───── La nube de puntos ───── */
+const orb = { mode: 'idle', area: 'todo', bump: 0, lv: 0, morph: 0 };
+orb.start = function (el, N, R) {
+    const ctx = el.getContext('2d'), W = el.width, H = el.height, P = [];
+    const cx = new Float32Array(N), cy = new Float32Array(N), cz = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+      const sh = i < N * 0.78 ? 0.55 + Math.pow(Math.random(), 0.35) * 0.5 : 1.08 + Math.random() * 0.55;
+      P.push({ dx: s * Math.cos(th), dy: u, dz: s * Math.sin(th), sh, th, ph: Math.random() * 6.28, a: Math.random(), b: Math.random(), g: (Math.random() + Math.random() + Math.random() - 1.5) / 1.5 });
+      cx[i] = P[i].dx * sh; cy[i] = P[i].dy * sh; cz[i] = P[i].dz * sh;
+    }
+    const PAL = {
+      todo: ['#ffffff', '#7fe3ff', '#3b9cff', 'rgba(120,220,255,'],
+      trabajo: ['#e8fbff', '#4fd6ff', '#1e7bd8', 'rgba(70,190,255,'],
+      escuela: ['#ffffff', '#c4b5fd', '#7c3aed', 'rgba(170,140,255,'],
+      personal: ['#ffffff', '#8affc1', '#16a34a', 'rgba(80,240,160,'],
+      iglesia: ['#fff7e0', '#ffc857', '#ff8c1a', 'rgba(255,180,60,'],
+      aprendizaje: ['#ffffff', '#f9a8d4', '#db2777', 'rgba(250,120,190,'],
+      ingles: ['#ffffff', '#fca5a5', '#ef4444', 'rgba(255,120,110,']
+    };
+    const SH = { todo: 'nube', trabajo: 'anillos', escuela: 'espiral', personal: 'helice', iglesia: 'ojo', aprendizaje: 'toro', ingles: 'onda' };
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const buf = new Uint8Array(512);
+    orb.lv = 0; orb.bump = 0; orb.morph = 0;
+    const draw = (t) => {
+      const mode = orb.mode || 'idle';
+      let target = 0;
+      if (mode === 'listening') {
+        if (orb.analyser) { orb.analyser.getByteTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; } target = Math.min(1, Math.sqrt(s / buf.length) * 6); }
+        else target = 0.25 + 0.35 * Math.abs(Math.sin(t * 0.007) * Math.sin(t * 0.0031));
+      } else if (mode === 'thinking') { target = 0.12 + 0.1 * Math.abs(Math.sin(t * 0.004)); } else if (mode === 'speaking') { orb.bump *= 0.9; target = 0.2 + orb.bump * 0.6 + Math.abs(Math.sin(t * 0.018)) * 0.25 * Math.random(); }
+      orb.lv += (target - orb.lv) * 0.18;
+      const lv = orb.lv, area = orb.area || 'todo', shape = SH[area] || 'nube', c = PAL[area] || PAL.todo;
+      ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H);
+      const fy = Math.sin(t * 0.0008) * R * 0.06;
+      const g = ctx.createRadialGradient(W / 2, H / 2 + fy, 0, W / 2, H / 2 + fy, R * (1.1 + lv * 0.4));
+      g.addColorStop(0, c[3] + (0.28 + lv * 0.35) + ')'); g.addColorStop(1, c[3] + '0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      const spin = (shape === 'nube' || shape === 'toro' || shape === 'helice') ? t * (mode === 'idle' ? 0.00022 : 0.0005) : Math.sin(t * 0.0003) * 0.35;
+      const tilt = { nube: 0.35 + Math.sin(t * 0.0003) * 0.15, espiral: 1.05, anillos: 0.25, ojo: 0.12, toro: 0.95, helice: 0.2, onda: 0 }[shape];
+      const ca = Math.cos(spin), sa = Math.sin(spin), cb = Math.cos(tilt), sb = Math.sin(tilt);
+      for (let i = 0; i < N; i++) {
+        const p = P[i];
+        let x, y, z, ang, r, k;
+        if (shape === 'nube') {
+          const m = 1 + 0.16 * Math.sin(3 * p.dx + t * 0.0009 + p.ph * 0.08) * Math.cos(2.5 * p.dy - t * 0.0007) + 0.06 * Math.sin(5 * p.dz + t * 0.0013) + lv * (0.12 + 0.22 * Math.sin(7 * p.dy + t * 0.012 + p.ph));
+          r = p.sh * m; x = p.dx * r; y = p.dy * r; z = p.dz * r;
+        } else if (shape === 'espiral') {
+          if (i % 9 === 0) { x = p.dx * 1.3; y = p.dy * 0.35; z = p.dz * 1.3; }
+          else { const s = p.a; r = 0.08 + s * 1.15; ang = (i % 3) * 2.094 + s * 4.8 - t * 0.0005 + p.g * 0.35 * (0.3 + s); x = Math.cos(ang) * r; z = Math.sin(ang) * r; y = p.g * 0.12 * (1.1 - s) + lv * 0.18 * Math.sin(s * 12 - t * 0.01); }
+        } else if (shape === 'anillos') {
+          k = i % 6;
+          if (k === 5) { ang = Math.floor(p.a * 12) * 0.5236 + t * 0.0001; r = 0.25 + p.b * 1.0; }
+          else { const rr = [0.3, 0.5, 0.72, 0.95, 1.18][k]; ang = p.th + t * 0.0003 * (k % 2 ? 1 : -1) * (1 + k * 0.2); r = rr * (1 + lv * 0.12 * Math.sin(p.th * 8 + t * 0.01)) + p.g * 0.012; if (k === 2 && p.th % 1 > 0.6) r += 0.06; }
+          x = Math.cos(ang) * r; y = Math.sin(ang) * r; z = p.g * 0.03;
+        } else if (shape === 'ojo') {
+          k = i % 10;
+          if (k < 2) { ang = p.th + t * 0.001; r = 0.18 + p.g * 0.02 + lv * 0.05; }
+          else if (k < 4) { ang = p.th - t * 0.0002; r = 1.05 + p.g * 0.03; }
+          else if (k < 6) { ang = p.th + t * 0.0004; r = 0.55 + (k - 4) * 0.2 + p.g * 0.02; }
+          else if (k < 8) { ang = Math.floor(p.a * 14) * 0.4488 + t * 0.00015; r = 0.2 + p.b * (1.4 + lv * 0.3); }
+          else { ang = p.th; r = 0.25 + p.b * 1.2; }
+          x = Math.cos(ang) * r * 1.25; y = Math.sin(ang) * r * 0.8; z = k >= 8 ? p.g * 0.4 : p.g * 0.04;
+        } else if (shape === 'toro') {
+          const uu = p.th + t * 0.0003, vv = p.ph + t * 0.0012, r0 = 0.32 * (1 + lv * 0.35), R0 = 0.78;
+          x = (R0 + r0 * Math.cos(vv)) * Math.cos(uu); z = (R0 + r0 * Math.cos(vv)) * Math.sin(uu); y = r0 * Math.sin(vv);
+        } else if (shape === 'helice') {
+          const s = p.a * 2 - 1; ang = s * 7 + t * 0.001 + (i % 2) * Math.PI; r = 0.45 * (1 + lv * 0.3);
+          const f = i % 8 === 0 ? p.b * 2 - 1 : 1;
+          if (i % 13 === 0) { x = p.dx * 1.1; y = p.dy * 1.2; z = p.dz * 1.1; }
+          else { x = Math.cos(ang) * r * f + p.g * 0.03; z = Math.sin(ang) * r * f; y = s * 1.15; }
+        } else {
+          if (i % 11 === 0) { x = p.dx * 1.3; y = p.dy * 0.6; z = p.dz * 0.3; }
+          else { const st = i % 5, s = p.a * 2 - 1, amp = 0.22 + lv * 0.55; x = s * 1.35; y = Math.sin(s * 6 + t * 0.003 + st * 0.6) * amp * Math.cos(s * 1.57) * (1 - st * 0.12) + p.g * 0.02; z = (st - 2) * 0.12; }
+        }
+        cx[i] += (x - cx[i]) * 0.07; cy[i] += (y - cy[i]) * 0.07; cz[i] += (z - cz[i]) * 0.07;
+        const X = cx[i] * R, Y = cy[i] * R, Z = cz[i] * R;
+        const x1 = X * ca - Z * sa, z1 = X * sa + Z * ca, y1 = Y * cb - z1 * sb, z2 = Y * sb + z1 * cb;
+        const kk = 1 / (1 + z2 / (R * 4));
+        let al = 0.75 - (z2 / R) * 0.3; al *= 0.55 + 0.45 * Math.sin(t * 0.003 + p.ph * 3); al *= 1 + lv * 0.6;
+        if (shape === 'nube' && p.sh > 1.05) al *= 0.45 + lv * 0.4;
+        ctx.globalAlpha = Math.max(0.04, Math.min(1, al));
+        ctx.fillStyle = p.ph < 0.5 ? c[0] : (p.ph < 4.6 ? c[1] : c[2]);
+        const sz = (shape === 'nube' && p.sh > 1.05 ? 1.4 : 2.1) * kk * (W > 300 ? 1 : 0.8);
+        ctx.fillRect(W / 2 + x1 * kk, H / 2 + y1 * kk + fy, sz, sz);
+      }
+      ctx.globalAlpha = 1;
+      if (orb.morph > 0) orb.morph--;
+      const rest = still && mode === 'idle' && orb.morph <= 0;
+      orb.raf = rest ? 1 : requestAnimationFrame(draw);
+      if (rest) orb.redraw = () => { orb.raf = requestAnimationFrame(draw); };
+    };
+    orb.raf = requestAnimationFrame(draw);
+  }
+orb.setArea = function (area) {
+    orb.area = area; orb.morph = 90;
+    if (orb.redraw) { const r = orb.redraw; orb.redraw = null; r(); }
+  }
+
+
+/* ───── Arranque ───── */
+orb.start($('orb'), 3200, 120);
+pintarChips(); pintarTareas();
+if (!CFG.url) abrirSetup(); else cargarTareas();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cargarTareas(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
