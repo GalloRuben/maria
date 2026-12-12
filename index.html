@@ -58,6 +58,11 @@ footer{padding:10px 14px calc(14px + env(safe-area-inset-bottom));display:flex;g
 .btn{height:48px;border-radius:24px;border:none;background:#4fd6ff;color:#04121f;font-size:15px;font-weight:700;cursor:pointer}
 .btn.ghost{background:transparent;border:1px solid rgba(127,227,255,.35);color:#9fe9ff;font-weight:500}
 .sr{position:absolute;left:-9999px}
+.resumen{width:100%;margin:6px 0 4px;padding:10px 14px;border-radius:14px;border:1px solid rgba(127,227,255,.25);background:rgba(10,30,50,.55);color:#9fe9ff;font-size:13px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;cursor:pointer;text-align:left}
+.resumen.nuevo{padding:14px 16px;border-color:#4fd6ff;background:linear-gradient(135deg,rgba(79,214,255,.18),rgba(10,30,50,.6))}
+.resumen.nuevo b{font-size:16px;color:#e6f6ff}
+#arranque{position:fixed;inset:0;z-index:6;background:rgba(4,6,12,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;border:none;color:#e6f6ff;width:100%;cursor:pointer}
+#arranque b{font-size:22px}#arranque span{font-size:14px;color:#9fe9ff}
 </style>
 </head>
 <body>
@@ -90,6 +95,7 @@ footer{padding:10px 14px calc(14px + env(safe-area-inset-bottom));display:flex;g
   </footer>
 </div>
 
+<button id="arranque"><b>Platicar con María</b><span>Toca la pantalla para empezar</span></button>
 <div id="setup">
   <div class="card">
     <div class="mono" style="font-size:12px;color:#9fe9ff">CONECTAR CON TU SERVIDOR</div>
@@ -179,7 +185,8 @@ function pintarTareas() {
     ['HECHAS HOY', lista.filter(t => t.estado === 'completada')]
   ];
   const p = $('panelHoy'); p.innerHTML = '';
-  if (!lista.length) { p.innerHTML = '<div class="empty">No hay nada aquí todavía.<br>Dile a María: “Agéndame revisar el UPH mañana a las 3”.</div>'; return; }
+  if (typeof botonResumen === 'function') p.appendChild(botonResumen());
+  if (!lista.length) { p.insertAdjacentHTML('beforeend', '<div class="empty">No hay nada aquí todavía.<br>Dile a María: “Agéndame revisar el UPH mañana a las 3”.</div>'); return; }
   grupos.forEach(([titulo, ts]) => {
     if (!ts.length) return;
     p.insertAdjacentHTML('beforeend', `<div class="group mono">${titulo} · ${ts.length}</div>`);
@@ -226,40 +233,72 @@ function verTab(chat) {
 $('tabHoy').onclick = () => verTab(false);
 $('tabChat').onclick = () => verTab(true);
 
-let ocupado = false;
+var ocupado = false;
 async function enviar(texto) {
   texto = (texto || '').trim(); if (!texto || ocupado) return;
+  if (typeof vivo !== 'undefined' && vivo.on && vivo.listo && textoAVivo(texto)) { $('txt').value = ''; return; }
   if (!CFG.url) { abrirSetup(); return; }
-  ocupado = true; $('txt').value = ''; verTab(true);
+  ocupado = true; $('txt').value = ''; verTab(true); try { speechSynthesis.cancel(); } catch (e) {}
   pintarMsg('ruben', texto); estado('PENSANDO…'); orb.mode = 'thinking';
   try {
     const r = await api('chat', { mensaje: texto, historial: hist.slice(-10) });
     hist.push({ rol: 'ruben', texto }, { rol: 'maria', texto: r.texto }); hist = hist.slice(-40); store.set('maria-hist', hist);
     pintarMsg('maria', r.texto); if (r.area) ponerArea(r.area);
     if ((r.cambios || []).indexOf('tareas') >= 0) cargarTareas();
-    decir(r.texto);
+    ocupado = false; decir(r.texto);
   } catch (e) {
     pintarMsg('maria', 'No pude responder: ' + e.message, true); orb.mode = 'idle'; estado('');
+    if (sesion) terminarSesion();
   }
   ocupado = false;
 }
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') enviar($('txt').value); });
 
-/* ───── Voz: escuchar ───── */
+/* ───── Voz: escuchar (modo plática) ─────
+   Tocas el micrófono una vez y queda la plática abierta: escucha, María contesta y vuelve a escuchar sola.
+   Se termina si vuelves a tocar el micrófono o si te quedas callado dos veces seguidas. */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, escuchando = false;
-$('mic').onclick = () => {
-  if (orb.mode === 'speaking') { callar(); return; }
-  if ($('txt').value.trim() && !escuchando) { enviar($('txt').value); return; }
+let rec = null, escuchando = false, sesion = false, silencios = 0;
+const ICON_MIC = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const ICON_STOP = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+function pintarMic() {
+  const on = sesion || (typeof vivo !== 'undefined' && vivo.on);
+  $('mic').classList.toggle('listen', on);
+  $('mic').innerHTML = on ? ICON_STOP : ICON_MIC;
+  $('mic').setAttribute('aria-label', on ? 'Terminar la plática' : 'Platicar con María');
+}
+function iniciarSesion() {
   if (!SR) { $('txt').placeholder = 'Este navegador no deja usar el micrófono; escribe aquí.'; $('txt').focus(); return; }
-  if (escuchando) { rec.stop(); return; }
+  sesion = true; silencios = 0; pintarMic(); verTab(true); escuchar();
+}
+function terminarSesion() {
+  sesion = false; pintarMic();
+  if (rec && escuchando) { try { rec.abort(); } catch (e) {} }
+  callar();
+}
+function escuchar() {
+  if (!sesion || escuchando || ocupado) return;
   rec = new SR(); rec.lang = 'es-MX'; rec.interimResults = true; rec.continuous = false;
-  let final = '';
-  rec.onstart = () => { escuchando = true; $('mic').classList.add('listen'); orb.mode = 'listening'; estado('TE ESTOY ESCUCHANDO…'); };
+  let final = '', error = '';
+  rec.onstart = () => { escuchando = true; orb.mode = 'listening'; estado('TE ESCUCHO · TOCA ■ PARA TERMINAR LA PLÁTICA'); };
   rec.onresult = (e) => { let t = ''; for (const r of e.results) t += r[0].transcript; $('txt').value = t; final = t; };
-  rec.onerror = () => {};
-  rec.onend = () => { escuchando = false; $('mic').classList.remove('listen'); if (orb.mode === 'listening') orb.mode = 'idle'; estado(''); if (final.trim()) enviar(final); };
-  rec.start();
+  rec.onerror = (e) => { error = e.error; };
+  rec.onend = () => {
+    escuchando = false; if (orb.mode === 'listening') orb.mode = 'idle'; estado('');
+    if (!sesion) return;
+    if (error === 'not-allowed' || error === 'service-not-allowed') { terminarSesion(); estado('DALE PERMISO DEL MICRÓFONO AL NAVEGADOR'); return; }
+    if (final.trim()) { silencios = 0; enviar(final); }
+    else if (++silencios >= 2) { terminarSesion(); estado('TERMINÉ LA PLÁTICA · TOCA EL MICRÓFONO PARA SEGUIR'); }
+    else setTimeout(escuchar, 250);
+  };
+  try { rec.start(); } catch (e) { escuchando = false; }
+}
+function despuesDeHablar() { if (sesion) setTimeout(escuchar, 350); }
+$('mic').onclick = () => {
+  if (sesion) { terminarSesion(); return; }
+  if (orb.mode === 'speaking') { callar(); return; }
+  if ($('txt').value.trim()) { enviar($('txt').value); return; }
+  iniciarSesion();
 };
 
 /* ───── Voz: hablar ───── */
@@ -281,17 +320,249 @@ function elegirVoz(u) {
   u.lang = v ? v.lang : 'es-MX'; if (v) u.voice = v; u.rate = 0.97; u.pitch = 1.08;
 }
 function decir(texto) {
-  if (!vozOn || !window.speechSynthesis) { orb.mode = 'idle'; estado(''); return; }
+  if (!vozOn || !window.speechSynthesis) { orb.mode = 'idle'; estado(''); despuesDeHablar(); return; }
   try {
     const u = new SpeechSynthesisUtterance(texto); elegirVoz(u);
-    u.onstart = () => { orb.mode = 'speaking'; estado('MARÍA ESTÁ HABLANDO · TOCA EL MICRÓFONO PARA CALLARLA'); };
+    u.onstart = () => { orb.mode = 'speaking'; estado(sesion ? 'MARÍA ESTÁ HABLANDO · TOCA ■ PARA TERMINAR' : 'MARÍA ESTÁ HABLANDO · TOCA EL MICRÓFONO PARA CALLARLA'); };
     u.onboundary = () => { orb.bump = 1; };
-    u.onend = u.onerror = () => { orb.mode = 'idle'; estado(''); };
+    u.onend = u.onerror = () => { orb.mode = 'idle'; estado(''); despuesDeHablar(); };
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   } catch (e) { orb.mode = 'idle'; }
 }
 function callar() { try { speechSynthesis.cancel(); } catch (e) {} orb.mode = 'idle'; estado(''); }
 function estado(t) { $('status').textContent = t; }
+
+/* ───── Plática en vivo (voz en tiempo real, se puede interrumpir) ─────
+   El audio va directo de tu dispositivo a Google con un pase temporal que da tu servidor;
+   tu llave nunca sale del servidor. Si la voz en vivo no está disponible, se usa el modo normal. */
+const LIVE_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=';
+var vivo = { on: false, listo: false, ws: null, inCtx: null, outCtx: null, stream: null, proc: null, src: null, next: 0, fuentes: [], lineas: { ruben: null, maria: null }, guardar: [], area: 'todo', pedido: null, recibioAudio: false, modelo: null };
+
+function b64DeBytes(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function bytesDeB64(b) { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+
+function modelosMalos() { const m = store.get('maria-vivo-malos', {}), ahora = Date.now(); Object.keys(m).forEach(k => { if (ahora - m[k] > 864e5) delete m[k]; }); return m; }
+function marcarMalo(modelo) { const m = modelosMalos(); m[modelo] = Date.now(); store.set('maria-vivo-malos', m); if (store.get('maria-vivo-modelo') === modelo) store.set('maria-vivo-modelo', null); }
+
+async function iniciarVivo(pedido) {
+  if (vivo.on) return;
+  vivo.on = true; vivo.listo = false; vivo.pedido = pedido || null; vivo.next = 0; pintarMic(); verTab(true); callar();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  try { vivo.outCtx = new AC({ sampleRate: 24000 }); } catch (e) { vivo.outCtx = new AC(); }
+  vivo.inCtx = new AC();
+  estado('CONECTANDO LA VOZ EN VIVO…'); orb.mode = 'thinking';
+  try {
+    vivo.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  } catch (e) { terminarVivo(); estado('DALE PERMISO DEL MICRÓFONO AL NAVEGADOR'); return; }
+  abrirSesionVivo();
+}
+
+async function abrirSesionVivo() {
+  let info;
+  try { info = await api('vivo', {}); } catch (e) { return caerAModoNormal('No pude abrir la voz en vivo (' + e.message + '). Sigo en modo normal.'); }
+  const malos = modelosMalos();
+  const modelos = [...new Set([store.get('maria-vivo-modelo', null), ...(info.modelos || [])])].filter(m => m && !malos[m]);
+  for (let i = 0; i < modelos.length && vivo.on; i++) {
+    if (i > 0) { try { info.token = (await api('vivo', {})).token; } catch (e) { break; } }
+    if (await conectarVivo(info.token, modelos[i], info)) { store.set('maria-vivo-modelo', modelos[i]); return; }
+    marcarMalo(modelos[i]);
+  }
+  if (vivo.on) caerAModoNormal('La voz en vivo no está disponible ahorita con tu cuenta. Sigo en modo normal.');
+}
+
+function conectarVivo(token, modelo, info) {
+  return new Promise(resolve => {
+    let resuelto = false;
+    const fin = v => { if (!resuelto) { resuelto = true; resolve(v); } };
+    const ws = new WebSocket(LIVE_URL + encodeURIComponent(token));
+    vivo.ws = ws; vivo.modelo = modelo; vivo.recibioAudio = false;
+    ws.onopen = () => ws.send(JSON.stringify({ setup: {
+      model: 'models/' + modelo,
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: info.voz || 'Achernar' } } } },
+      systemInstruction: { parts: [{ text: info.sistema }] },
+      tools: [{ functionDeclarations: info.herramientas }],
+      inputAudioTranscription: {}, outputAudioTranscription: {}
+    } }));
+    ws.onmessage = async (ev) => {
+      let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : await ev.data.text()); } catch (e) { return; }
+      if (m.setupComplete) {
+        vivo.listo = true; fin(true); empezarMic(); orb.mode = 'listening'; estado('EN VIVO · HÁBLAME CUANDO QUIERAS · TOCA ■ PARA TERMINAR');
+        if (vivo.pedido) { const p = vivo.pedido; vivo.pedido = null; textoAVivo(p, true); }
+        return;
+      }
+      manejarVivo(m);
+    };
+    ws.onclose = (ev) => {
+      if (!resuelto) { fin(false); return; }
+      if (vivo.ws !== ws || !vivo.on) return;
+      const cuota = ev.code === 1011 || /quota|exceed|billing|limit|resource/i.test(ev.reason || '');
+      if (!vivo.recibioAudio && cuota) { marcarMalo(modelo); vivo.listo = false; vivo.ws = null; detenerAudioSalida(); estado('PROBANDO OTRA VOZ…'); abrirSesionVivo(); return; }
+      terminarVivo();
+      estado(cuota ? 'SE ACABÓ EL LÍMITE GRATIS DE VOZ EN VIVO POR AHORA' : 'SE CORTÓ LA PLÁTICA · TOCA EL MICRÓFONO PARA SEGUIR');
+    };
+    setTimeout(() => { if (!resuelto) { fin(false); try { ws.close(); } catch (e) {} } }, 12000);
+  });
+}
+
+function empezarMic() {
+  if (vivo.proc || !vivo.inCtx) return;
+  const ctx = vivo.inCtx; ctx.resume();
+  const src = ctx.createMediaStreamSource(vivo.stream);
+  const an = ctx.createAnalyser(); an.fftSize = 512; src.connect(an); orb.analyser = an;
+  const proc = ctx.createScriptProcessor(4096, 1, 1), ratio = ctx.sampleRate / 16000;
+  proc.onaudioprocess = (e) => {
+    if (!vivo.ws || vivo.ws.readyState !== 1 || !vivo.listo) return;
+    const inp = e.inputBuffer.getChannelData(0), n = Math.floor(inp.length / ratio), out = new Int16Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = Math.floor(i * ratio), b = Math.min(inp.length, Math.floor((i + 1) * ratio)); let s = 0;
+      for (let j = a; j < b; j++) s += inp[j];
+      const v = Math.max(-1, Math.min(1, s / Math.max(1, b - a))); out[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+    }
+    vivo.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64DeBytes(new Uint8Array(out.buffer)), mimeType: 'audio/pcm;rate=16000' } } }));
+  };
+  const mudo = ctx.createGain(); mudo.gain.value = 0;
+  src.connect(proc); proc.connect(mudo); mudo.connect(ctx.destination);
+  vivo.src = src; vivo.proc = proc;
+}
+
+function reproducir(b64, mime) {
+  const ctx = vivo.outCtx; if (!ctx) return;
+  vivo.recibioAudio = true; ctx.resume();
+  const rate = parseInt((/rate=(\d+)/.exec(mime || '') || [])[1] || '24000', 10);
+  const u8 = bytesDeB64(b64), i16 = new Int16Array(u8.buffer, 0, Math.floor(u8.length / 2));
+  if (!i16.length) return;
+  const buf = ctx.createBuffer(1, i16.length, rate), ch = buf.getChannelData(0); let suma = 0;
+  for (let i = 0; i < i16.length; i++) { ch[i] = i16[i] / 32768; suma += ch[i] * ch[i]; }
+  orb.bump = Math.min(1, Math.sqrt(suma / i16.length) * 6);
+  const s = ctx.createBufferSource(); s.buffer = buf; s.connect(ctx.destination);
+  const t = Math.max(ctx.currentTime + 0.04, vivo.next); s.start(t); vivo.next = t + buf.duration;
+  vivo.fuentes.push(s); s.onended = () => { vivo.fuentes = vivo.fuentes.filter(x => x !== s); };
+}
+function detenerAudioSalida() { vivo.fuentes.forEach(s => { try { s.stop(); } catch (e) {} }); vivo.fuentes = []; vivo.next = 0; }
+
+setInterval(() => {
+  if (!vivo.on || !vivo.listo || !vivo.outCtx) return;
+  const habla = vivo.next > vivo.outCtx.currentTime + 0.02;
+  if (habla && orb.mode !== 'speaking') { orb.mode = 'speaking'; estado('MARÍA ESTÁ HABLANDO · PUEDES INTERRUMPIRLA'); }
+  else if (!habla && orb.mode === 'speaking') { orb.mode = 'listening'; estado('EN VIVO · TE ESCUCHO'); }
+}, 120);
+
+const PALABRAS_AREA = {
+  trabajo: /\b(uph|turno|pick ?on ?us|inventario|junta|empresa|quickbooks|producci[oó]n|operadores|almac[eé]n|proveedor|kanban|gantt)\b/i,
+  escuela: /\b(uvm|uni|universidad|blackboard|foro|materia|examen|profe|tarea de la|licenciatura|lince)\b/i,
+  iglesia: /\b(iglesia|culto|b[ií]blic|alabanza|hermanos|pastor|predica|oraci[oó]n|himno)\b/i,
+  ingles: /\b(ingl[eé]s|english|vocabulario|pronunci)\b/i,
+  aprendizaje: /\b(libro|leer|aprender|expl[ií]came|psicolog|f[ií]sica|ingenier)\b/i,
+  personal: /\b(casa|esposa|familia|bajo|finanzas|gasto|carro|bici|vender|personal)\b/i
+};
+function detectarArea(t) { for (const k in PALABRAS_AREA) if (PALABRAS_AREA[k].test(t)) return k; return null; }
+
+function lineaVivo(rol, txt) {
+  if (rol === 'maria') cerrarLinea('ruben');
+  let l = vivo.lineas[rol];
+  if (!l) {
+    const d = document.createElement('div'); d.className = 'msg ' + (rol === 'ruben' ? 'me' : 'ai');
+    $('panelChat').appendChild(d); l = vivo.lineas[rol] = { el: d, texto: '' };
+  }
+  l.texto += txt; l.el.textContent = l.texto.trim(); $('panelChat').scrollTop = 1e9;
+}
+function cerrarLinea(rol) {
+  const l = vivo.lineas[rol]; if (!l) return; vivo.lineas[rol] = null;
+  const texto = l.texto.trim(); if (!texto) { l.el.remove(); return; }
+  vivo.guardar.push({ rol, texto }); hist.push({ rol, texto }); hist = hist.slice(-40); store.set('maria-hist', hist);
+  if (rol === 'ruben') { const a = detectarArea(texto); if (a) { vivo.area = a; ponerArea(a); } }
+}
+
+async function atenderHerramientas(llamadas) {
+  estado('REVISANDO…');
+  const respuestas = await Promise.all(llamadas.map(async c => {
+    if (c.args && c.args.area) { vivo.area = c.args.area; ponerArea(c.args.area); }
+    try {
+      const r = await api('herramienta', { nombre: c.name, args: c.args || {} });
+      if ((r.cambios || []).indexOf('tareas') >= 0) cargarTareas();
+      return { id: c.id, name: c.name, response: { resultado: r.resultado } };
+    } catch (e) { return { id: c.id, name: c.name, response: { error: e.message } }; }
+  }));
+  if (vivo.ws && vivo.ws.readyState === 1) vivo.ws.send(JSON.stringify({ toolResponse: { functionResponses: respuestas } }));
+}
+
+function manejarVivo(m) {
+  if (m.toolCall) atenderHerramientas(m.toolCall.functionCalls || []);
+  if (m.goAway) estado('LA PLÁTICA SE VA A CORTAR EN UN MOMENTO');
+  const sc = m.serverContent; if (!sc) return;
+  if (sc.interrupted) { detenerAudioSalida(); cerrarLinea('maria'); }
+  if (sc.inputTranscription && sc.inputTranscription.text) lineaVivo('ruben', sc.inputTranscription.text);
+  if (sc.outputTranscription && sc.outputTranscription.text) lineaVivo('maria', sc.outputTranscription.text);
+  ((sc.modelTurn && sc.modelTurn.parts) || []).forEach(p => { if (p.inlineData && /audio/.test(p.inlineData.mimeType || '')) reproducir(p.inlineData.data, p.inlineData.mimeType); });
+  if (sc.turnComplete) { cerrarLinea('ruben'); cerrarLinea('maria'); }
+}
+
+function textoAVivo(texto, oculto) {
+  if (!vivo.ws || vivo.ws.readyState !== 1) return false;
+  if (!oculto) { cerrarLinea('ruben'); lineaVivo('ruben', texto); cerrarLinea('ruben'); }
+  vivo.ws.send(JSON.stringify({ realtimeInput: { text: texto } }));
+  return true;
+}
+
+function terminarVivo() {
+  const estaba = vivo.on;
+  vivo.on = false; vivo.listo = false;
+  const ws = vivo.ws; vivo.ws = null; try { ws && ws.close(); } catch (e) {}
+  detenerAudioSalida();
+  try { vivo.proc && vivo.proc.disconnect(); vivo.src && vivo.src.disconnect(); } catch (e) {}
+  vivo.proc = vivo.src = null; orb.analyser = null;
+  if (vivo.stream) vivo.stream.getTracks().forEach(t => t.stop()); vivo.stream = null;
+  try { vivo.inCtx && vivo.inCtx.close(); } catch (e) {} try { vivo.outCtx && vivo.outCtx.close(); } catch (e) {}
+  vivo.inCtx = vivo.outCtx = null;
+  cerrarLinea('ruben'); cerrarLinea('maria');
+  if (vivo.guardar.length) { const l = vivo.guardar.splice(0); api('guardar', { lineas: l, area: vivo.area }).catch(() => {}); }
+  orb.mode = 'idle'; estado(''); pintarMic();
+  if (estaba) cargarTareas();
+}
+
+function caerAModoNormal(msg) {
+  const pedido = vivo.pedido; terminarVivo();
+  pintarMsg('maria', msg);
+  if (pedido) enviar(pedido); else iniciarSesion();
+}
+
+/* El micrófono: en vivo si se puede; si no, el modo plática de antes */
+$('mic').onclick = () => {
+  if (vivo.on) { terminarVivo(); return; }
+  if (sesion) { terminarSesion(); return; }
+  if (orb.mode === 'speaking') { callar(); return; }
+  if ($('txt').value.trim()) { enviar($('txt').value); return; }
+  if (window.WebSocket && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) iniciarVivo(); else iniciarSesion();
+};
+
+/* Resumen del día */
+const PEDIR_RESUMEN = 'Dame mi resumen del día';
+function pedirResumen() {
+  store.set('maria-resumen-dia', hoyStr());
+  if (vivo.on && vivo.listo) { textoAVivo(PEDIR_RESUMEN); return; }
+  if (window.WebSocket && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) iniciarVivo(PEDIR_RESUMEN); else enviar(PEDIR_RESUMEN);
+}
+function botonResumen() {
+  const nuevo = store.get('maria-resumen-dia') !== hoyStr();
+  const h = new Date().getHours(), saludo = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const b = document.createElement('button');
+  b.className = 'resumen' + (nuevo ? ' nuevo' : '');
+  b.innerHTML = nuevo ? `<b>${saludo}, Rubén</b><span>Toca para escuchar tu resumen del día</span>` : '<span>Escuchar mi resumen del día</span>';
+  b.onclick = pedirResumen;
+  return b;
+}
+
+/* Accesos rápidos del ícono (dejar presionado): ?accion=platicar | resumen | tarea */
+(function accesosRapidos() {
+  const accion = new URLSearchParams(location.search).get('accion');
+  if (!accion) return;
+  history.replaceState(null, '', location.pathname);
+  if (accion === 'tarea') { verTab(true); $('txt').placeholder = 'Dime qué te agendo…'; setTimeout(() => $('txt').focus(), 300); return; }
+  const o = $('arranque');
+  o.querySelector('b').textContent = accion === 'resumen' ? 'Tu resumen del día' : 'Platicar con María';
+  o.style.display = 'flex';
+  o.onclick = () => { o.style.display = 'none'; if (accion === 'resumen') pedirResumen(); else $('mic').onclick(); };
+})();
 
 /* ───── La nube de puntos ───── */
 const orb = { mode: 'idle', area: 'todo', bump: 0, lv: 0, morph: 0 };
