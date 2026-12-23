@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04060c">
+<title>María</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&family=Fraunces:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#04060c;--card:#0c1422;--line:#1d2a3d;--text:#e6f6ff;--muted:#8fb8cc;--acc:#7fe3ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse 90% 70% at 50% 45%,#0b1d33 0%,var(--bg) 70%);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;overflow:hidden}
+header{position:fixed;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:10px;padding:18px 20px;z-index:3}
+header .t{flex:1}
+header .t small{display:block;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--acc)}
+header .t b{display:block;font-family:'Fraunces',Georgia,serif;font-size:26px;font-weight:600;margin-top:2px}
+header .t span{display:block;font-size:13px;color:var(--muted);margin-top:4px;max-width:520px}
+.icon-btn{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(12,20,34,.6);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}
+#stage{position:fixed;inset:0}
+#nube{position:absolute;left:50%;top:50%;transform:translate(-50%,-52%);pointer-events:none}
+.atomo{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;border:none;background:none;color:inherit;font:inherit;padding:0;will-change:transform;-webkit-tap-highlight-color:transparent}
+.atomo .bola{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#ffffffcc,var(--c) 42%,color-mix(in srgb,var(--c) 35%,#000) 100%);box-shadow:0 0 24px color-mix(in srgb,var(--c) 70%,transparent),0 0 60px color-mix(in srgb,var(--c) 25%,transparent);transition:transform .25s}
+.atomo .bola svg{width:26px;height:26px;color:#0b1220;opacity:.85}
+.atomo .nm{font-weight:700;font-size:14px;text-shadow:0 1px 8px #000;white-space:nowrap}
+.atomo .dt{font-size:11px;color:var(--muted);white-space:nowrap;text-shadow:0 1px 6px #000}
+.atomo.on .bola{transform:scale(1.25)}
+.atomo.on .nm{color:var(--c)}
+#ficha{position:fixed;z-index:4;display:none;width:250px;padding:14px;border-radius:18px;background:rgba(10,18,32,.92);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);box-shadow:0 10px 40px rgba(0,0,0,.5);backdrop-filter:blur(8px)}
+#ficha b{font-family:'Fraunces',Georgia,serif;font-size:18px;color:var(--c)}
+#ficha ul{margin:8px 0 10px;padding-left:18px;font-size:13px;line-height:1.5;color:var(--text)}
+#ficha button{width:100%;height:40px;border:none;border-radius:20px;background:var(--c);color:#0b1220;font-weight:700;cursor:pointer;font-family:inherit}
+#pausa{position:fixed;left:50%;transform:translateX(-50%);bottom:110px;font-size:12px;color:var(--muted);z-index:3;opacity:0;transition:opacity .3s}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:20px 12px calc(14px + env(safe-area-inset-bottom))}
+#dock .bar2{max-width:760px;margin:0 auto;display:flex;gap:8px;align-items:center;background:rgba(12,20,34,.75);border:1px solid var(--line);border-radius:30px;padding:6px;backdrop-filter:blur(8px)}
+#dock input{flex:1;min-width:0;height:44px;border:none;background:transparent;color:var(--text);padding:0 12px;font-size:15px;outline:none;font-family:inherit}
+#mic{width:44px;height:44px;border-radius:50%;border:none;background:var(--text);color:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+#mic.on{background:var(--acc)}#mic rect{transform-origin:center;transform-box:fill-box}#mic.on rect{animation:w .8s infinite ease-in-out alternate}#mic.on rect:nth-child(2){animation-delay:.15s}#mic.on rect:nth-child(4){animation-delay:.45s}
+@keyframes w{to{transform:scaleY(.45)}}
+#resp{max-width:760px;margin:0 auto 8px;display:none;padding:12px 16px;border-radius:18px;background:rgba(12,20,34,.9);border:1px solid var(--line);font-size:14px;line-height:1.5}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:9;font-size:14px;display:none}
+@media (prefers-reduced-motion: reduce){.atomo{transition:none}}
+
+/* ── Estilo tecnológico: piso de cuadrícula, paneles holográficos ── */
+html,body{background:radial-gradient(ellipse 80% 60% at 50% 38%,#0a2238 0%,#050b16 55%,#02040a 100%)}
+#escena{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#pared{position:absolute;left:-10%;right:-10%;top:0;height:62%;background-image:linear-gradient(rgba(90,200,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(90,200,255,.07) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 40%,#000 70%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 40%,#000 70%,transparent 100%)}
+#piso{position:absolute;left:-100%;right:-100%;top:58%;height:140%;transform-origin:50% 0;transform:perspective(380px) rotateX(68deg);background-image:linear-gradient(rgba(90,215,255,.6) 1.5px,transparent 1.5px),linear-gradient(90deg,rgba(90,215,255,.6) 1.5px,transparent 1.5px);background-size:64px 64px;animation:avanza 5s linear infinite;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 30%,#000 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 30%,#000 100%);filter:drop-shadow(0 0 5px rgba(80,210,255,.7))}
+@keyframes avanza{to{background-position:0 64px}}
+#horizonte{position:absolute;left:0;right:0;top:58%;height:2px;background:linear-gradient(90deg,transparent,rgba(120,225,255,.8),transparent);box-shadow:0 0 30px 6px rgba(80,200,255,.35)}
+#halo{position:absolute;left:50%;top:46%;width:70vmin;height:70vmin;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(70,180,255,.16),transparent 65%)}
+.anillo{position:absolute;left:50%;top:47%;border:1px solid rgba(120,220,255,.18);border-radius:50%;transform:translate(-50%,-50%) rotateX(75deg)}
+.anillo.a1{width:min(92vw,900px);height:min(92vw,900px);animation:gira 40s linear infinite}.anillo.a2{width:min(70vw,680px);height:min(70vw,680px);border-style:dashed;border-color:rgba(120,220,255,.12);animation:gira 60s linear infinite reverse}
+@keyframes gira{to{transform:translate(-50%,-50%) rotateX(75deg) rotateZ(360deg)}}
+#stage{perspective:1100px}
+header .t small{font-family:'Rajdhani',sans-serif;letter-spacing:4px;font-weight:600}
+header .t b{font-family:'Rajdhani','DM Sans',sans-serif;font-weight:700;letter-spacing:.5px;font-size:30px;text-shadow:0 0 18px rgba(120,220,255,.35)}
+.atomo{gap:0;transform-style:preserve-3d}
+.holo{position:relative;display:block;width:168px;padding:12px 13px 11px;text-align:left;border-radius:6px;border:1px solid color-mix(in srgb,var(--c) 65%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 20%,transparent) 0%,color-mix(in srgb,var(--c) 5%,transparent) 55%,color-mix(in srgb,var(--c) 12%,transparent) 100%);box-shadow:0 0 22px color-mix(in srgb,var(--c) 30%,transparent),inset 0 0 18px color-mix(in srgb,var(--c) 14%,transparent);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);animation:flota 5s ease-in-out infinite;overflow:hidden}
+.atomo:nth-child(odd) .holo{animation-delay:-2.3s}
+.holo::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 3px);pointer-events:none}
+.holo::after{content:'';position:absolute;left:-40%;top:0;width:40%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent);transform:skewX(-20deg);animation:brillo 6s ease-in-out infinite;pointer-events:none}
+@keyframes flota{50%{transform:translateY(-7px)}}
+@keyframes brillo{0%,70%{left:-40%}100%{left:140%}}
+.holo .cr{position:absolute;width:10px;height:10px;border-color:var(--c);border-style:solid;opacity:.9}
+.holo .tl{left:-1px;top:-1px;border-width:2px 0 0 2px}.holo .tr{right:-1px;top:-1px;border-width:2px 2px 0 0}.holo .bl{left:-1px;bottom:-1px;border-width:0 0 2px 2px}.holo .br{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
+.holo .hd{display:flex;align-items:center;gap:9px}
+.atomo .bola{width:34px;height:34px;border-radius:50%;background:none;box-shadow:none;border:1px solid color-mix(in srgb,var(--c) 70%,transparent);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:transform .2s}
+.atomo .bola svg{width:19px;height:19px;color:var(--c);opacity:1;filter:drop-shadow(0 0 4px var(--c))}
+.atomo .nm{font-family:'Rajdhani','DM Sans',sans-serif;font-size:16px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#eafaff;text-shadow:0 0 10px color-mix(in srgb,var(--c) 70%,transparent)}
+.atomo .dt{display:block;margin-top:7px;font-size:12px;color:color-mix(in srgb,var(--c) 55%,#fff);white-space:nowrap;text-shadow:none}
+.holo .sp{display:flex;align-items:flex-end;gap:3px;height:16px;margin-top:8px}
+.holo .sp i{flex:1;background:linear-gradient(to top,color-mix(in srgb,var(--c) 70%,transparent),transparent);border-top:1px solid var(--c);animation:barra 2.4s ease-in-out infinite alternate}
+@keyframes barra{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
+.holo .sp i{transform-origin:bottom}
+.atomo.on .holo{box-shadow:0 0 40px color-mix(in srgb,var(--c) 60%,transparent),inset 0 0 24px color-mix(in srgb,var(--c) 25%,transparent);border-color:var(--c)}
+.atomo.on .bola{transform:scale(1.12)}
+#ficha{border-radius:8px;background:linear-gradient(160deg,rgba(10,30,50,.82),rgba(6,14,26,.9));border:1px solid color-mix(in srgb,var(--c) 70%,transparent);box-shadow:0 0 40px color-mix(in srgb,var(--c) 30%,transparent)}
+#ficha b{font-family:'Rajdhani',sans-serif;letter-spacing:2px;text-transform:uppercase;font-size:18px}
+#ficha button{border-radius:6px;background:transparent;border:1px solid var(--c);color:var(--c);letter-spacing:1px;text-transform:uppercase;font-family:'Rajdhani',sans-serif;font-size:15px}
+#ficha button:hover{background:color-mix(in srgb,var(--c) 20%,transparent)}
+#dock .bar2{border-radius:10px;border-color:rgba(120,220,255,.35);background:rgba(6,16,30,.7);box-shadow:0 0 24px rgba(80,200,255,.15)}
+.icon-btn{border-radius:8px;border-color:rgba(120,220,255,.35);background:rgba(6,16,30,.6);color:#bdefff}
+@media (max-width:600px){.holo{width:128px;padding:9px 10px}.atomo .nm{font-size:13px;letter-spacing:1.2px}.atomo .bola{width:28px;height:28px}.atomo .dt{font-size:11px}}
+/* Conexiones */
+#conex{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:rgba(2,6,14,.7);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);padding:14px}
+#conex .pan{width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:10px;border:1px solid rgba(120,220,255,.4);background:linear-gradient(160deg,rgba(10,30,50,.95),rgba(4,10,20,.97));box-shadow:0 0 50px rgba(80,200,255,.18);padding:18px}
+#conex h3{margin:0;font-family:'Rajdhani',sans-serif;letter-spacing:3px;text-transform:uppercase;font-size:20px;color:#bdefff}
+.cx{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-top:1px solid rgba(120,220,255,.15)}
+.cx .ic{width:40px;height:40px;border-radius:8px;border:1px solid rgba(120,220,255,.4);display:flex;align-items:center;justify-content:center;color:#7fe3ff;flex-shrink:0;font-weight:700;font-family:'Rajdhani',sans-serif}
+.cx .tx{flex:1;min-width:0}.cx .tx b{display:block;font-size:15px}.cx .tx small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:2px}
+.est{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 8px;border-radius:4px;margin-top:6px}
+.est.ok{color:#5ef0a6;border:1px solid #5ef0a666;background:#5ef0a614}.est.no{color:#ff7b84;border:1px solid #ff7b8466;background:#ff7b8414}.est.pend{color:#ffd166;border:1px solid #ffd16666;background:#ffd16614}
+.cxb{height:36px;padding:0 14px;border-radius:6px;border:1px solid #7fe3ff;background:transparent;color:#7fe3ff;font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;flex-shrink:0}
+.cxb.r{border-color:#ff7b8488;color:#ff9aa1}
+.cxf{display:grid;gap:8px;margin-top:10px}.cxf input{height:38px;border-radius:6px;border:1px solid rgba(120,220,255,.35);background:rgba(0,0,0,.3);color:#e6f6ff;padding:0 10px;font:inherit;font-size:14px}
+.reglas{margin-top:14px;padding:12px;border-radius:8px;border:1px dashed rgba(120,220,255,.3);font-size:12.5px;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <div class="t"><small>María · Sistema</small><b id="saludo">Hola, Rubén</b><span id="linea">Toca un área para entrar.</span></div>
+  <button class="icon-btn" id="cfgP" aria-label="Configuración y conexiones" title="Configuración y conexiones"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+</header>
+<div id="escena" aria-hidden="true"><div id="pared"></div><div id="halo"></div><div class="anillo a1"></div><div class="anillo a2"></div><div id="horizonte"></div><div id="piso"></div></div>
+<div id="stage"><canvas id="nube" width="560" height="460" aria-hidden="true"></canvas></div>
+<div id="ficha" role="dialog" aria-live="polite"></div>
+<div id="pausa">En pausa · toca otra vez para entrar</div>
+<div id="dock"><div id="resp"></div><div class="bar2">
+  <input id="q" placeholder="Dile a María… (ej. vamos a trabajo)" autocomplete="off" enterkeyhint="send" aria-label="Dile a María">
+  <button id="mic" aria-label="Hablar con María"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="10" width="2.4" height="4" rx="1.2"/><rect x="7.4" y="7" width="2.4" height="10" rx="1.2"/><rect x="11.8" y="4" width="2.4" height="16" rx="1.2"/><rect x="16.2" y="7" width="2.4" height="10" rx="1.2"/><rect x="20.6" y="10" width="2.4" height="4" rx="1.2"/></svg></button>
+</div></div>
+<div id="conex" role="dialog" aria-modal="true" aria-label="Conexiones"><div class="pan" id="conexPan"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 3200); }
+// A dónde lleva cada área (en la app real, las páginas de María)
+window.LINKS = window.LINKS || { trabajo: 'trabajo.html', personal: 'personal.html', finanzas: 'finanzas.html', escuela: 'escuela.html', iglesia: 'iglesia.html' };
+window.__ES_DEMO = !!window.RESPUESTA;
+window.RESUMEN = window.RESUMEN || {};
+const AREAS = [
+  { k: 'trabajo', n: 'Trabajo', c: '#4fd6ff', ic: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>' },
+  { k: 'personal', n: 'Personal', c: '#5ee8a0', ic: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>' },
+  { k: 'escuela', n: 'Escuela', c: '#c2365c', ic: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>' },
+  { k: 'iglesia', n: 'Iglesia', c: '#ffc857', ic: '<path d="M12 2v6M9 5h6M5 22V12l7-4 7 4v10z"/><path d="M10 22v-5h4v5"/>' },
+  { k: 'finanzas', n: 'Finanzas', c: '#f5d76e', ic: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.8 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/>' }];
+
+// ── Configuración de cada tablero (nombre, color e ícono de la burbuja) ──
+const ICONOS_P = { maletin: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>', casa: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', birrete: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>', templo: '<path d="M12 2v6M9 5h6M5 22V12l7-4 7 4v10z"/><path d="M10 22v-5h4v5"/>', dinero: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.8 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/>', libro: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>', biblia: '<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M12 7v7M9.5 9.5h5"/>', corazon: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', estrella: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>', grafica: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', carro: '<path d="M5 17h14M3 13l2-5h14l2 5v4H3z"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/>', persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>', engrane: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>', hoja: '<path d="M5 19c0-9 6-14 15-15-1 9-6 15-15 15z"/><path d="M5 19l8-8"/>', avion: '<path d="M2 16l20-8-20-6 4 8-4 6z"/><path d="M6 10h9"/>', musica: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>' };
+function mezclaP(a, b, t) { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+function palDe(c) { const r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16); return ['#ffffff', mezclaP(c, '#ffffff', .45), c, `rgba(${r},${g},${b},`]; }
+function aplicarCfgAreas() {
+  let g = {}; try { g = JSON.parse(localStorage.getItem('maria-areas') || '{}'); } catch (e) {}
+  AREAS.forEach(a => { const c = g[a.k]; if (!c) return; if (c.nombre) a.n = c.nombre; if (c.color) { a.c = c.color; if (window.PAL_AREAS) window.PAL_AREAS[a.k] = palDe(c.color); } if (c.icono && ICONOS_P[c.icono]) a.ic = ICONOS_P[c.icono]; });
+}
+aplicarCfgAreas();
+const orb = { mode: 'idle', area: 'todo', bump: 0, lv: 0, morph: 0 };
+orb.start = function (el, N, R) {
+    const ctx = el.getContext('2d'), W = el.width, H = el.height, P = [];
+    const cx = new Float32Array(N), cy = new Float32Array(N), cz = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+      const sh = i < N * 0.78 ? 0.55 + Math.pow(Math.random(), 0.35) * 0.5 : 1.08 + Math.random() * 0.55;
+      P.push({ dx: s * Math.cos(th), dy: u, dz: s * Math.sin(th), sh, th, ph: Math.random() * 6.28, a: Math.random(), b: Math.random(), g: (Math.random() + Math.random() + Math.random() - 1.5) / 1.5 });
+      cx[i] = P[i].dx * sh; cy[i] = P[i].dy * sh; cz[i] = P[i].dz * sh;
+    }
+    const PAL = window.PAL_AREAS = {
+      todo: ['#ffffff', '#7fe3ff', '#3b9cff', 'rgba(120,220,255,'],
+      trabajo: ['#e8fbff', '#4fd6ff', '#1e7bd8', 'rgba(70,190,255,'],
+      escuela: ['#ffffff', '#f0a3b7', '#c2365c', 'rgba(210,70,110,'],
+      personal: ['#ffffff', '#8affc1', '#16a34a', 'rgba(80,240,160,'],
+      iglesia: ['#fff7e0', '#ffc857', '#ff8c1a', 'rgba(255,180,60,'],
+      aprendizaje: ['#ffffff', '#f9a8d4', '#db2777', 'rgba(250,120,190,'],
+      ingles: ['#ffffff', '#fca5a5', '#ef4444', 'rgba(255,120,110,'],
+      finanzas: ['#ffffff', '#fde68a', '#d4a017', 'rgba(250,210,90,']
+    };
+    const SH = { todo: 'nube', trabajo: 'anillos', escuela: 'espiral', personal: 'helice', iglesia: 'ojo', aprendizaje: 'toro', ingles: 'onda', finanzas: 'toro' };
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const buf = new Uint8Array(512);
+    orb.lv = 0; orb.bump = 0; orb.morph = 0;
+    const draw = (t) => {
+      const mode = orb.mode || 'idle';
+      let target = 0;
+      if (mode === 'listening') {
+        if (orb.analyser) { orb.analyser.getByteTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; } target = Math.min(1, Math.sqrt(s / buf.length) * 6); }
+        else target = 0.25 + 0.35 * Math.abs(Math.sin(t * 0.007) * Math.sin(t * 0.0031));
+      } else if (mode === 'thinking') { target = 0.12 + 0.1 * Math.abs(Math.sin(t * 0.004)); } else if (mode === 'speaking') { orb.bump *= 0.9; target = 0.2 + orb.bump * 0.6 + Math.abs(Math.sin(t * 0.018)) * 0.25 * Math.random(); }
+      orb.lv += (target - orb.lv) * 0.18;
+      const lv = orb.lv, area = orb.area || 'todo', shape = SH[area] || 'nube', c = PAL[area] || PAL.todo;
+      ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H);
+      const fy = Math.sin(t * 0.0008) * R * 0.06;
+      const g = ctx.createRadialGradient(W / 2, H / 2 + fy, 0, W / 2, H / 2 + fy, R * (1.1 + lv * 0.4));
+      g.addColorStop(0, c[3] + (0.28 + lv * 0.35) + ')'); g.addColorStop(1, c[3] + '0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      const spin = (shape === 'nube' || shape === 'toro' || shape === 'helice') ? t * (mode === 'idle' ? 0.00022 : 0.0005) : Math.sin(t * 0.0003) * 0.35;
+      const tilt = { nube: 0.35 + Math.sin(t * 0.0003) * 0.15, espiral: 1.05, anillos: 0.25, ojo: 0.12, toro: 0.95, helice: 0.2, onda: 0 }[shape];
+      const ca = Math.cos(spin), sa = Math.sin(spin), cb = Math.cos(tilt), sb = Math.sin(tilt);
+      for (let i = 0; i < N; i++) {
+        const p = P[i];
+        let x, y, z, ang, r, k;
+        if (shape === 'nube') {
+          const m = 1 + 0.16 * Math.sin(3 * p.dx + t * 0.0009 + p.ph * 0.08) * Math.cos(2.5 * p.dy - t * 0.0007) + 0.06 * Math.sin(5 * p.dz + t * 0.0013) + lv * (0.12 + 0.22 * Math.sin(7 * p.dy + t * 0.012 + p.ph));
+          r = p.sh * m; x = p.dx * r; y = p.dy * r; z = p.dz * r;
+        } else if (shape === 'espiral') {
+          if (i % 9 === 0) { x = p.dx * 1.3; y = p.dy * 0.35; z = p.dz * 1.3; }
+          else { const s = p.a; r = 0.08 + s * 1.15; ang = (i % 3) * 2.094 + s * 4.8 - t * 0.0005 + p.g * 0.35 * (0.3 + s); x = Math.cos(ang) * r; z = Math.sin(ang) * r; y = p.g * 0.12 * (1.1 - s) + lv * 0.18 * Math.sin(s * 12 - t * 0.01); }
+        } else if (shape === 'anillos') {
+          k = i % 6;
+          if (k === 5) { ang = Math.floor(p.a * 12) * 0.5236 + t * 0.0001; r = 0.25 + p.b * 1.0; }
+          else { const rr = [0.3, 0.5, 0.72, 0.95, 1.18][k]; ang = p.th + t * 0.0003 * (k % 2 ? 1 : -1) * (1 + k * 0.2); r = rr * (1 + lv * 0.12 * Math.sin(p.th * 8 + t * 0.01)) + p.g * 0.012; if (k === 2 && p.th % 1 > 0.6) r += 0.06; }
+          x = Math.cos(ang) * r; y = Math.sin(ang) * r; z = p.g * 0.03;
+        } else if (shape === 'ojo') {
+          k = i % 10;
+          if (k < 2) { ang = p.th + t * 0.001; r = 0.18 + p.g * 0.02 + lv * 0.05; }
+          else if (k < 4) { ang = p.th - t * 0.0002; r = 1.05 + p.g * 0.03; }
+          else if (k < 6) { ang = p.th + t * 0.0004; r = 0.55 + (k - 4) * 0.2 + p.g * 0.02; }
+          else if (k < 8) { ang = Math.floor(p.a * 14) * 0.4488 + t * 0.00015; r = 0.2 + p.b * (1.4 + lv * 0.3); }
+          else { ang = p.th; r = 0.25 + p.b * 1.2; }
+          x = Math.cos(ang) * r * 1.25; y = Math.sin(ang) * r * 0.8; z = k >= 8 ? p.g * 0.4 : p.g * 0.04;
+        } else if (shape === 'toro') {
+          const uu = p.th + t * 0.0003, vv = p.ph + t * 0.0012, r0 = 0.32 * (1 + lv * 0.35), R0 = 0.78;
+          x = (R0 + r0 * Math.cos(vv)) * Math.cos(uu); z = (R0 + r0 * Math.cos(vv)) * Math.sin(uu); y = r0 * Math.sin(vv);
+        } else if (shape === 'helice') {
+          const s = p.a * 2 - 1; ang = s * 7 + t * 0.001 + (i % 2) * Math.PI; r = 0.45 * (1 + lv * 0.3);
+          const f = i % 8 === 0 ? p.b * 2 - 1 : 1;
+          if (i % 13 === 0) { x = p.dx * 1.1; y = p.dy * 1.2; z = p.dz * 1.1; }
+          else { x = Math.cos(ang) * r * f + p.g * 0.03; z = Math.sin(ang) * r * f; y = s * 1.15; }
+        } else {
+          if (i % 11 === 0) { x = p.dx * 1.3; y = p.dy * 0.6; z = p.dz * 0.3; }
+          else { const st = i % 5, s = p.a * 2 - 1, amp = 0.22 + lv * 0.55; x = s * 1.35; y = Math.sin(s * 6 + t * 0.003 + st * 0.6) * amp * Math.cos(s * 1.57) * (1 - st * 0.12) + p.g * 0.02; z = (st - 2) * 0.12; }
+        }
+        cx[i] += (x - cx[i]) * 0.07; cy[i] += (y - cy[i]) * 0.07; cz[i] += (z - cz[i]) * 0.07;
+        const X = cx[i] * R, Y = cy[i] * R, Z = cz[i] * R;
+        const x1 = X * ca - Z * sa, z1 = X * sa + Z * ca, y1 = Y * cb - z1 * sb, z2 = Y * sb + z1 * cb;
+        const kk = 1 / (1 + z2 / (R * 4));
+        let al = 0.75 - (z2 / R) * 0.3; al *= 0.55 + 0.45 * Math.sin(t * 0.003 + p.ph * 3); al *= 1 + lv * 0.6;
+        if (shape === 'nube' && p.sh > 1.05) al *= 0.45 + lv * 0.4;
+        ctx.globalAlpha = Math.max(0.04, Math.min(1, al));
+        ctx.fillStyle = p.ph < 0.5 ? c[0] : (p.ph < 4.6 ? c[1] : c[2]);
+        const sz = (shape === 'nube' && p.sh > 1.05 ? 1.4 : 2.1) * kk * (W > 300 ? 1 : 0.8);
+        ctx.fillRect(W / 2 + x1 * kk, H / 2 + y1 * kk + fy, sz, sz);
+      }
+      ctx.globalAlpha = 1;
+      if (orb.morph > 0) orb.morph--;
+      const rest = still && mode === 'idle' && orb.morph <= 0;
+      orb.raf = rest ? 1 : requestAnimationFrame(draw);
+      if (rest) orb.redraw = () => { orb.raf = requestAnimationFrame(draw); };
+    };
+    orb.raf = requestAnimationFrame(draw);
+  }
+orb.setArea = function (area) {
+    orb.area = area; orb.morph = 90;
+    if (orb.redraw) { const r = orb.redraw; orb.redraw = null; r(); }
+  };
+// ── Átomos en órbita ──
+const stage = $('stage'), ficha = $('ficha');
+const el = {}; AREAS.forEach((a, i) => { const b = document.createElement('button'); b.className = 'atomo'; b.style.setProperty('--c', a.c); b.setAttribute('aria-label', 'Entrar a ' + a.n);
+  b.innerHTML = `<span class="holo"><i class="cr tl"></i><i class="cr tr"></i><i class="cr bl"></i><i class="cr br"></i><span class="hd"><span class="bola"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${a.ic}</svg></span><span class="nm">${a.n}</span></span><span class="dt">${esc((RESUMEN[a.k] || {}).corto || '')}</span><span class="sp">${[5, 8, 4, 9, 6, 10, 7].map((h, j) => `<i style="height:${h * 10}%;animation-delay:${-j * .35}s"></i>`).join('')}</span></span>`;
+  stage.appendChild(b); el[a.k] = b; a.fase = i / AREAS.length * Math.PI * 2; a.inc = [0.35, -0.25, 0.55, -0.45, 0.15][i]; a.vel = [1, .85, 1.15, .95, 1.05][i]; });
+function pintarAtomos() { AREAS.forEach(a => { const b = el[a.k]; b.style.setProperty('--c', a.c); b.setAttribute('aria-label', 'Entrar a ' + a.n); b.querySelector('.bola svg').innerHTML = a.ic; b.querySelector('.nm').textContent = a.n; }); }
+addEventListener('message', e => { if (e.data && e.data.mariaRefrescar) { aplicarCfgAreas(); pintarAtomos(); } });
+addEventListener('storage', e => { if (e.key === 'maria-areas') { aplicarCfgAreas(); pintarAtomos(); } });
+let pausado = false, sel = null, t0 = performance.now(), tAcum = 0, ultimo = performance.now();
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function orbitas(now) {
+  if (!pausado && !still) tAcum += (now - ultimo) * 0.00018; ultimo = now;
+  const W = innerWidth, H = innerHeight, cx = W / 2, cy = H * 0.48, cw = W < 600 ? 128 : 168, ch = W < 600 ? 82 : 100;
+  const rx = Math.max(60, Math.min(W / 2 - cw / 2 - 10, 480)), ry = Math.min(H * 0.30, 250) * (W < 700 ? 1.25 : 1);
+  const minY = 100 + ch / 2, maxY = H - 120 - ch / 2, n = AREAS.length;
+  AREAS.forEach((a, i) => { // todas giran a la misma velocidad, repartidas parejo; cada una con su propio vaivén
+    if (a.f1 == null) { a.f1 = 0.7 + Math.random() * 0.8; a.f2 = 0.6 + Math.random() * 0.9; a.p1 = Math.random() * 6.3; a.p2 = Math.random() * 6.3; a.alt = [-0.55, 0.45, -0.15, 0.65, -0.35][i % 5]; }
+    const ang = i / n * Math.PI * 2 + tAcum, z = Math.sin(ang);
+    a.z = z; a.tx = cx + Math.cos(ang) * rx + Math.sin(tAcum * 6 * a.f1 + a.p1) * rx * 0.07;
+    a.ty = cy + z * ry * 0.55 + a.alt * ry * 0.45 + Math.cos(tAcum * 5 * a.f2 + a.p2) * ry * 0.12;
+    if (a.px == null) { a.px = a.tx; a.py = a.ty; }
+    a.px += (a.tx - a.px) * 0.08; a.py += (a.ty - a.py) * 0.08; });
+  for (let k = 0; k < 4; k++) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { // que no se encimen
+    const A = AREAS[i], B = AREAS[j], dx = B.px - A.px, dy = B.py - A.py, ox = cw * 1.08 + 18 - Math.abs(dx), oy = ch * 1.08 + 18 - Math.abs(dy);
+    if (ox > 0 && oy > 0) { if (oy < ox) { const m = oy / 2 * (dy < 0 ? -1 : 1); A.py -= m; B.py += m; } else { const m = ox / 2 * (dx < 0 ? -1 : 1); A.px -= m; B.px += m; } } }
+  AREAS.forEach(a => { a.px = Math.min(Math.max(a.px, cw / 2 + 6), W - cw / 2 - 6); a.py = Math.min(Math.max(a.py, minY), maxY);
+    const esc_ = 0.82 + (a.z + 1) * 0.12, b = el[a.k];
+    b.style.transform = `translate(${a.px - cw / 2}px, ${a.py - ch / 2}px) rotateY(${(-(a.px - cx) / rx * 24).toFixed(1)}deg) scale(${esc_})`; b.style.zIndex = a.z > 0 ? 2 : 1; b.style.opacity = 0.62 + (a.z + 1) * 0.19; a.x = a.px; a.y = a.py; });
+  requestAnimationFrame(orbitas);
+}
+function mostrar(a) {
+  sel = a; pausado = true; orb.setArea(a.k); Object.values(el).forEach(b => b.classList.remove('on')); el[a.k].classList.add('on');
+  const r = RESUMEN[a.k] || {}; ficha.style.setProperty('--c', a.c);
+  ficha.innerHTML = `<b>${a.n}</b><ul>${(r.lineas || ['Próximamente']).map(l => `<li>${esc(l)}</li>`).join('')}</ul><button id="entrar">${LINKS[a.k] ? 'Entrar a ' + a.n : 'Lo armamos después'}</button>`;
+  const W = innerWidth, fx = Math.min(Math.max(12, a.x - 125), W - 262), fy = a.y > innerHeight * 0.55 ? a.y - 250 : a.y + 60;
+  ficha.style.left = fx + 'px'; ficha.style.top = Math.max(90, Math.min(fy, innerHeight - 330)) + 'px'; ficha.style.display = 'block';
+  $('entrar').onclick = () => entrar(a); $('pausa').style.opacity = 1;
+}
+function soltar() { sel = null; pausado = false; orb.setArea('todo'); ficha.style.display = 'none'; Object.values(el).forEach(b => b.classList.remove('on')); $('pausa').style.opacity = 0; }
+function entrar(a) { const u = LINKS[a.k]; if (!u) return toast(a.n + ': este tablero lo armamos después.'); if (/^https?:/.test(u)) window.open(u, '_blank'); else location.href = u; }
+const puntero = matchMedia('(hover: hover)').matches;
+AREAS.forEach(a => { const b = el[a.k];
+  if (puntero) { b.onmouseenter = () => mostrar(a); b.onclick = () => entrar(a); }
+  else b.onclick = () => sel === a ? entrar(a) : mostrar(a); });
+if (puntero) { stage.addEventListener('mousemove', e => { if (!sel) return; if (e.target.closest('.atomo')) return; const dx = e.clientX - sel.x, dy = e.clientY - sel.y; if (Math.hypot(dx, dy) > 160) soltar(); }); ficha.onmouseleave = e => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.atomo')) soltar(); }; }
+else stage.addEventListener('click', e => { if (!e.target.closest('.atomo')) soltar(); });
+// Nube
+const cv = $('nube'), tam = Math.min(innerWidth * 0.9, 560); cv.width = tam; cv.height = tam * 0.82;
+orb.start(cv, innerWidth < 600 ? 1400 : 2400, tam * 0.27);
+requestAnimationFrame(orbitas);
+
+// ── Configuración: conexiones (solo lectura; las llaves se guardan en tu servidor, nunca en el chat) ──
+const CONEX = [
+  { k: 'google', n: 'Google', ic: 'G', d: 'Gmail personal, Calendar, Drive y Sheets. María corre en tu cuenta.', cuenta: 'rubengb93@gmail.com', tipo: 'fijo' },
+  { k: 'm365', n: 'Microsoft 365', ic: 'M', d: 'Correo de Pick On Us, Outlook y Teams. Entras con tu cuenta del trabajo; TI autoriza la app una vez.', tipo: 'login' },
+  { k: 'shipstation', n: 'ShipStation', ic: 'S', d: 'Envíos y rastreos. Con la llave de solo lectura que tiene Alex.', tipo: 'llave', campos: ['Llave (API key)', 'Secreto (API secret)'] },
+  { k: 'pou', n: 'Operación POU', ic: 'P', d: 'En el servidor de Pick On Us. María lee tus proyectos, alertas y seguimientos. Pide el visto bueno a Alex o a quien administre el servidor.', tipo: 'llave', campos: ['Dirección del servidor (https://…pickonus.com)', 'Llave de tu usuario'] },
+  { k: 'whatsapp', n: 'WhatsApp Business', ic: 'W', d: 'Tu número de ventas. Sigues contestando desde tu celular; María te avisa de compradores y te prepara respuestas (solo manda si le dices). Hay que abrir la app al menos cada 13 días.', tipo: 'meta' },
+  { k: 'instagram', n: 'Instagram (cuenta profesional)', ic: 'I', d: 'Mensajes y comentarios de tus publicaciones de venta. Debe ser cuenta profesional ligada a tu página de Facebook.', tipo: 'meta' },
+  { k: 'spotify', n: 'Spotify', ic: '♪', d: 'Dile "pon música para trabajar" y María toca tu música en la compu, el celular o tu bocina. Para elegir en qué aparato suena se necesita Spotify Premium.', tipo: 'spotify' },
+  { k: 'youtube', n: 'YouTube', ic: '▶', d: 'Dile "pon un video de…" o "abre mi lista de alabanza" y María busca y abre el video en tu pantalla. Solo abre: no publica ni comenta.', tipo: 'spotify' },
+  { k: 'facebook', n: 'Facebook (página)', ic: 'F', d: 'Mensajes y publicaciones de tu página. Marketplace y tu perfil personal no se pueden conectar.', tipo: 'meta' },
+  { k: 'educacion', n: 'Educación · Iglesia', ic: 'E', d: 'La hoja vive en la cuenta de la iglesia y se comparte contigo en modo lectura. Tu esposa sigue trabajando ahí igual.', tipo: 'hoja', campos: ['Enlace de la hoja de Educación'] }];
+function conexEstado() { let g = {}; try { g = JSON.parse(localStorage.getItem('maria-conex') || '{}'); } catch (e) {} return g; }
+function conexGuardar(g) { try { localStorage.setItem('maria-conex', JSON.stringify(g)); } catch (e) {} }
+let CX_ABIERTO = '';
+function pintarConex() {
+  const g = conexEstado();
+  $('conexPan').innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><h3 style="flex:1">Conexiones</h3><button class="icon-btn" id="cxX" aria-label="Cerrar" style="width:38px;height:38px">✕</button></div>
+  <div style="font-size:13px;color:var(--muted)">Lo que María puede leer para avisarte. Puedes desconectar cualquiera cuando quieras.</div>
+  ${CONEX.map(c => { const e = c.tipo === 'fijo' ? 'ok' : (g[c.k] || {}).estado || 'no'; const txt = { ok: 'Conectado', no: 'Desconectado', pend: 'Esperando permiso' }[e];
+    return `<div class="cx"><span class="ic">${c.ic}</span><div class="tx"><b>${c.n}</b><small>${c.d}</small>${c.cuenta && e === 'ok' ? `<small style="color:#bdefff">Cuenta: ${c.cuenta}</small>` : ''}${e === 'ok' && c.tipo === 'llave' ? '<small style="color:#bdefff">Llave guardada en tu servidor: ●●●●●●●●</small>' : ''}<span class="est ${e}">${txt}</span>
+    ${CX_ABIERTO === c.k ? (c.tipo === 'spotify' ? `<div class="cxf"><small>Se abre la ventana de ${c.k === 'spotify' ? 'Spotify' : 'Google'} para que entres y aceptes los permisos. María solo pone, pausa y cambia lo que suena; no borra tus listas.</small><button class="cxb" data-cxok="${c.k}">Entrar con ${c.k === 'spotify' ? 'Spotify' : 'Google'}</button></div>` : c.tipo === 'meta' ? `<div class="cxf"><small>Se abre la ventana de Meta para que entres y escojas tu número, tu página y tu Instagram. Los permisos son para leer mensajes y mandar solo cuando tú lo apruebes.</small><button class="cxb" data-cxok="${c.k}">Entrar con Meta</button></div>` : c.tipo === 'login' ? `<div class="cxf"><small>Se abre la ventana de Microsoft para que entres con ruben.gallo@pickonus.com y aceptes los permisos de solo lectura (correo y calendario). Si TI no ha autorizado la app, queda "esperando permiso".</small><button class="cxb" data-cxok="${c.k}">Entrar con Microsoft</button></div>`
+      : `<div class="cxf">${c.campos.map((f, i) => `<input type="${/llave|secreto/i.test(f) ? 'password' : 'text'}" placeholder="${f}" data-cxin="${i}" autocomplete="off">`).join('')}${c.k === 'educacion' ? '<small>Primero, desde la cuenta de la iglesia: Compartir → rubengb93@gmail.com → "Lector".</small>' : ''}<button class="cxb" data-cxok="${c.k}">Guardar y probar</button></div>`) : ''}</div>
+    ${c.tipo === 'fijo' ? '' : e === 'no' ? `<button class="cxb" data-cxabre="${c.k}">${CX_ABIERTO === c.k ? 'Cancelar' : 'Conectar'}</button>` : `<button class="cxb r" data-cxdes="${c.k}">Desconectar</button>`}</div>`; }).join('')}
+  <div class="reglas"><b style="color:#bdefff">Reglas de María</b><br>• Todo es <b>solo lectura</b>: nunca manda, contesta ni borra correos, ni cambia órdenes, guías o facturas.<br>• Las llaves se guardan en tu servidor y no se vuelven a mostrar. Nunca las pegues en el chat.<br>• Si una conexión falla, la verás como <b style="color:#ff7b84">desconectada</b>; María nunca dice "todo bien" sin datos.</div>`;
+  $('cxX').onclick = () => $('conex').style.display = 'none';
+  document.querySelectorAll('[data-cxabre]').forEach(b => b.onclick = () => { CX_ABIERTO = CX_ABIERTO === b.dataset.cxabre ? '' : b.dataset.cxabre; pintarConex(); });
+  document.querySelectorAll('[data-cxdes]').forEach(b => b.onclick = () => { const g2 = conexEstado(); delete g2[b.dataset.cxdes]; conexGuardar(g2); toast('Desconectado. María ya no lo lee.'); pintarConex(); });
+  document.querySelectorAll('[data-cxok]').forEach(b => b.onclick = () => { if (!window.__ES_DEMO) return toast('Esta conexión la activamos en la siguiente fase de la instalación. Todavía no está conectada.'); const k = b.dataset.cxok, c = CONEX.find(x => x.k === k), vals = [...document.querySelectorAll('[data-cxin]')].map(i => i.value.trim());
+    if (c.tipo !== 'login' && c.tipo !== 'meta' && c.tipo !== 'spotify' && vals.some(v => !v)) return toast('Llena los datos');
+    const g2 = conexEstado(); g2[k] = { estado: k === 'm365' ? 'pend' : 'ok', fecha: new Date().toISOString().slice(0, 10) }; conexGuardar(g2); CX_ABIERTO = '';
+    toast(k === 'm365' ? 'Listo: falta que TI autorice la app' : c.n + ' conectado (demostración)'); pintarConex(); });
+}
+$('cfgP').onclick = () => { CX_ABIERTO = ''; pintarConex(); $('conex').style.display = 'flex'; };
+$('conex').onclick = e => { if (e.target.id === 'conex') $('conex').style.display = 'none'; };
+
+// Saludo
+const h = new Date().getHours(); $('saludo').textContent = (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') + ', Rubén';
+if (RESUMEN.linea) $('linea').textContent = RESUMEN.linea;
+// María (abrir módulos con la voz o el texto)
+function preguntar(txt) { txt = txt.trim(); if (!txt) return; $('q').value = ''; const m = txt.toLowerCase(); const a = AREAS.find(x => m.includes(x.k) || m.includes(x.n.toLowerCase()));
+  const r = $('resp'); r.style.display = 'block';
+  if (a && /muéstrame|muestrame|enséñame|ensename|cómo va|como va|resumen/.test(m)) { const r2 = RESUMEN[a.k] || {}; r.textContent = a.n + ': ' + (r2.lineas || []).slice(0, 2).join('; ') + '. Di "entra" para abrirlo.'; mostrar(a); window.__ultimo = a; }
+  else if (/^(entra|ábrelo|abrelo|entrar)\b/.test(m) && window.__ultimo) { r.textContent = 'Va.'; entrar(window.__ultimo); }
+  else if (a && /vamos|abre|entra|llévame|quiero|ir a/.test(m)) { r.textContent = 'Va, te llevo a ' + a.n + '.'; mostrar(a); setTimeout(() => entrar(a), 900); }
+  else { const x = window.RESPUESTA ? window.RESPUESTA(txt) : 'Te escucho.'; if (x && x.then) { r.textContent = '…'; x.then(t => { r.textContent = t; }, e => { r.textContent = 'No pude contestar: ' + e.message; }); } else r.textContent = x; } }
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') preguntar($('q').value); });
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+$('mic').onclick = () => { if (!SR) return toast('Tu navegador no deja dictar; escribe.'); const rec = new SR(); rec.lang = 'es-MX'; $('mic').classList.add('on'); let fin = ''; rec.onresult = e => { fin = [...e.results].map(r => r[0].transcript).join(' '); $('q').value = fin; }; rec.onend = () => { $('mic').classList.remove('on'); if (fin) preguntar(fin); }; rec.onerror = () => $('mic').classList.remove('on'); rec.start(); };
+</script>
+<script>
+/* ── Voz de María (Sulafat): el servidor la genera con Gemini y aquí se reproduce. Si falla, regresa null y se usa la voz del aparato ── */
+window.vozMaria = async function (texto, alTerminar) {
+  try {
+    let C = {}; try { C = JSON.parse(localStorage.getItem('maria-cfg') || '{}'); } catch (e) {}
+    if (!C.url || /demo\.maria/.test(C.url) || localStorage.getItem('maria-voz-servidor') === 'no') return null;
+    const res = await fetch(C.url, { method: 'POST', body: JSON.stringify({ token: C.token, action: 'voz', data: { texto: String(texto).slice(0, 1500) } }) });
+    const j = await res.json(); if (!j.ok) throw new Error(j.error);
+    const rate = +((j.data.mime || '').match(/rate=(\d+)/) || [0, 24000])[1];
+    const pcm = Uint8Array.from(atob(j.data.audio), c => c.charCodeAt(0)), h = new DataView(new ArrayBuffer(44));
+    const w = (o, s) => [...s].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); h.setUint32(4, 36 + pcm.length, true); w(8, 'WAVE'); w(12, 'fmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+    h.setUint32(24, rate, true); h.setUint32(28, rate * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, pcm.length, true);
+    const a = new Audio(URL.createObjectURL(new Blob([h, pcm], { type: 'audio/wav' })));
+    if (window.__vozAudio) window.__vozAudio.pause();
+    window.__vozAudio = a; a.onended = a.onerror = () => { if (alTerminar) alTerminar(); };
+    await a.play(); return a;
+  } catch (e) { console.warn('Voz del servidor no disponible:', e.message); return null; }
+};
+window.callarMaria = () => { try { if (window.__vozAudio) window.__vozAudio.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} };
+
+// ── App real: el resumen viene de tu servidor y María contesta de verdad (en el demo esto no corre) ──
+(function () {
+  if (window.RESPUESTA) return;
+  let C = {}; try { C = JSON.parse(localStorage.getItem('maria-cfg') || '{}'); } catch (e) {}
+  if (!C.url || !C.token) { location.href = 'index.html'; return; }
+  const api = async (action, data) => { const r = await fetch(C.url, { method: 'POST', body: JSON.stringify({ token: C.token, action, data: data || {}, area: 'principal' }) }); const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Error del servidor'); return j.data; };
+  const hist = [];
+  const hablarP = t => { if (localStorage.getItem('maria-voz') === 'false') return; vozMaria(t).then(a => { if (a || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.lang = 'es-MX'; speechSynthesis.cancel(); speechSynthesis.speak(u); }); };
+  window.RESPUESTA = async txt => {
+    const r = await api('chat', { mensaje: txt, historial: hist.slice(-10) });
+    hist.push({ rol: 'rubén', texto: txt }, { rol: 'maria', texto: r.texto });
+    hablarP(r.texto);
+    if ((r.cambios || []).length) cargar();
+    return r.texto;
+  };
+  function cargar() {
+    return api('principal').then(R => {
+      window.RESUMEN = R;
+      AREAS.forEach(a => { const d = el[a.k] && el[a.k].querySelector('.dt'); if (d) d.textContent = (R[a.k] || {}).corto || ''; });
+      if (R.linea) $('linea').textContent = R.linea;
+    }).catch(e => { $('linea').textContent = 'No pude conectar con tu servidor (' + e.message + ').'; });
+  }
+  cargar();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
+})();
+</script>
+</body>
+</html>

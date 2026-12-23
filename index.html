@@ -62,7 +62,9 @@ footer{padding:10px 14px calc(14px + env(safe-area-inset-bottom));display:flex;g
 .resumen.nuevo{padding:14px 16px;border-color:#4fd6ff;background:linear-gradient(135deg,rgba(79,214,255,.18),rgba(10,30,50,.6))}
 .resumen.nuevo b{font-size:16px;color:#e6f6ff}
 #arranque{position:fixed;inset:0;z-index:6;background:rgba(4,6,12,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;border:none;color:#e6f6ff;width:100%;cursor:pointer}
-#arranque b{font-size:22px}#arranque span{font-size:14px;color:#9fe9ff}
+#arranque b{font-size:22px}
+.accion{display:inline-flex;align-items:center;gap:6px;margin:-4px 0 10px;padding:6px 10px;border-radius:10px;font-size:12px;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.45);color:#a7f3d0}
+.accion.mal{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.5);color:#fecaca}#arranque span{font-size:14px;color:#9fe9ff}
 </style>
 </head>
 <body>
@@ -70,6 +72,9 @@ footer{padding:10px 14px calc(14px + env(safe-area-inset-bottom));display:flex;g
   <header>
     <div class="brand mono"><span class="dot"></span><span>MARÍA</span><span id="areaLbl" style="color:#9fe9ff">· TODO</span></div>
     <div style="display:flex;gap:8px">
+      <a class="icon-btn" href="principal.html" aria-label="Tableros" title="Tableros" style="text-decoration:none;color:#4fd6ff;border-color:rgba(79,214,255,.45)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      </a>
       <button class="icon-btn" id="vozBtn" aria-label="Voz encendida o apagada"></button>
       <button class="icon-btn" id="cfgBtn" aria-label="Conexión">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
@@ -103,12 +108,38 @@ footer{padding:10px 14px calc(14px + env(safe-area-inset-bottom));display:flex;g
     <div style="font-size:14px;color:#b9d9e8;line-height:1.5">Pega la dirección de tu Apps Script y la clave que te dio la instalación. Solo se pide una vez en cada dispositivo.</div>
     <label>Dirección del servidor (termina en /exec)<input id="cfgUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
     <label>Clave<input id="cfgTok" placeholder="La clave del registro de setup()"></label>
+    <label>Carril rápido (opcional, termina en workers.dev)<input id="cfgRapido" placeholder="https://maria-rapido.tuusuario.workers.dev"></label>
+    <label>Voz de María en la plática en vivo
+      <div style="display:flex;gap:8px"><select id="cfgVoz" style="flex:1;height:48px;border-radius:12px;border:1px solid rgba(127,227,255,.3);background:rgba(8,24,42,.85);color:#e6f6ff;padding:0 10px;font-size:14px"></select>
+      <button class="btn ghost" id="cfgProbar" type="button" style="height:48px;padding:0 16px">Probar</button></div>
+    </label>
     <div id="cfgMsg" style="font-size:13px;color:#f59e9e;min-height:18px"></div>
     <button class="btn" id="cfgOk">Conectar</button>
     <button class="btn ghost" id="cfgCancel">Cancelar</button>
   </div>
 </div>
 
+<script>
+/* ── Voz de María (Sulafat): el servidor la genera con Gemini y aquí se reproduce. Si falla, regresa null y se usa la voz del aparato ── */
+window.vozMaria = async function (texto, alTerminar) {
+  try {
+    let C = {}; try { C = JSON.parse(localStorage.getItem('maria-cfg') || '{}'); } catch (e) {}
+    if (!C.url || /demo\.maria/.test(C.url) || localStorage.getItem('maria-voz-servidor') === 'no') return null;
+    const res = await fetch(C.url, { method: 'POST', body: JSON.stringify({ token: C.token, action: 'voz', data: { texto: String(texto).slice(0, 1500) } }) });
+    const j = await res.json(); if (!j.ok) throw new Error(j.error);
+    const rate = +((j.data.mime || '').match(/rate=(\d+)/) || [0, 24000])[1];
+    const pcm = Uint8Array.from(atob(j.data.audio), c => c.charCodeAt(0)), h = new DataView(new ArrayBuffer(44));
+    const w = (o, s) => [...s].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); h.setUint32(4, 36 + pcm.length, true); w(8, 'WAVE'); w(12, 'fmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+    h.setUint32(24, rate, true); h.setUint32(28, rate * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, pcm.length, true);
+    const a = new Audio(URL.createObjectURL(new Blob([h, pcm], { type: 'audio/wav' })));
+    if (window.__vozAudio) window.__vozAudio.pause();
+    window.__vozAudio = a; a.onended = a.onerror = () => { if (alTerminar) alTerminar(); };
+    await a.play(); return a;
+  } catch (e) { console.warn('Voz del servidor no disponible:', e.message); return null; }
+};
+window.callarMaria = () => { try { if (window.__vozAudio) window.__vozAudio.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} };
+</script>
 <script>
 /* ───── Configuración y conexión ───── */
 const $ = (id) => document.getElementById(id);
@@ -122,19 +153,47 @@ async function api(action, data) {
   return j.data;
 }
 
+async function apiRapido(action, data) {
+  const r = await fetch(CFG.rapido, { method: 'POST', body: JSON.stringify({ token: CFG.token, action, data }) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Error del carril rápido');
+  return j.data;
+}
+const VOCES = [
+  ['Sulafat', 'cálida'], ['Achernar', 'suave'], ['Vindemiatrix', 'gentil'], ['Despina', 'tersa'], ['Aoede', 'ligera'],
+  ['Callirrhoe', 'relajada'], ['Leda', 'juvenil'], ['Erinome', 'clara'], ['Kore', 'firme'], ['Gacrux', 'madura']
+];
+function vozElegida() { return store.get('maria-voz-vivo', 'Sulafat'); }
+(function llenarVoces() {
+  const s = $('cfgVoz');
+  VOCES.forEach(([n, t]) => { const o = document.createElement('option'); o.value = n; o.textContent = n + ' · ' + t; s.appendChild(o); });
+  s.value = vozElegida();
+  s.onchange = () => store.set('maria-voz-vivo', s.value);
+})();
 function abrirSetup(msg) {
-  $('cfgUrl').value = CFG.url || ''; $('cfgTok').value = CFG.token || '';
+  $('cfgUrl').value = CFG.url || ''; $('cfgTok').value = CFG.token || ''; $('cfgRapido').value = CFG.rapido || ''; $('cfgVoz').value = vozElegida();
   $('cfgMsg').textContent = msg || ''; $('cfgCancel').hidden = !CFG.url;
   $('setup').style.display = 'flex';
 }
 $('cfgBtn').onclick = () => abrirSetup();
 $('cfgCancel').onclick = () => { $('setup').style.display = 'none'; };
+$('cfgProbar').onclick = () => {
+  store.set('maria-voz-vivo', $('cfgVoz').value);
+  if (!CFG.url) { $('cfgMsg').textContent = 'Primero conecta tu servidor.'; return; }
+  $('setup').style.display = 'none';
+  if (typeof vivo !== 'undefined' && vivo.on) terminarVivo();
+  setTimeout(() => iniciarVivo('Preséntate en una sola frase corta y cálida, para que Rubén escuche cómo suena tu voz.'), 200);
+};
 $('cfgOk').onclick = async () => {
-  const url = $('cfgUrl').value.trim(), token = $('cfgTok').value.trim();
+  const url = $('cfgUrl').value.trim(), token = $('cfgTok').value.trim(), rapido = $('cfgRapido').value.trim().replace(/\/$/, '');
+  if (rapido && !/^https:\/\/.+/.test(rapido)) { $('cfgMsg').textContent = 'El carril rápido debe empezar con https://'; return; }
   if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) { $('cfgMsg').textContent = 'La dirección debe empezar con https://script.google.com y terminar en /exec'; return; }
   $('cfgMsg').style.color = '#9fe9ff'; $('cfgMsg').textContent = 'Conectando…';
-  const prev = CFG; CFG = { url, token };
-  try { await api('ping'); store.set('maria-cfg', CFG); $('setup').style.display = 'none'; cargarTareas(); decir('Listo Rubén, ya estamos conectados.'); }
+  const prev = CFG; CFG = { url, token, rapido };
+  try {
+    await api('ping');
+    if (rapido) { try { await apiRapido('ping'); } catch (e) { throw new Error('el servidor sí conectó, pero el carril rápido no: ' + e.message); } }
+    store.set('maria-cfg', CFG); $('setup').style.display = 'none'; cargarTareas(); decir('Listo Rubén, ya estamos conectados.'); }
   catch (e) { CFG = prev; $('cfgMsg').style.color = '#f59e9e'; $('cfgMsg').textContent = 'No pude conectar: ' + e.message; }
 };
 
@@ -233,6 +292,20 @@ function verTab(chat) {
 $('tabHoy').onclick = () => verTab(false);
 $('tabChat').onclick = () => verTab(true);
 
+function mostrarAccion(a, extra) {
+  if (a.tipo === 'abrir') { if (['trabajo', 'personal', 'escuela', 'finanzas', 'iglesia'].indexOf(a.modulo) >= 0) setTimeout(() => { location.href = a.modulo + '.html?vista=' + (a.vista || 'panel') + (a.proyectoId ? '&proyecto=' + a.proyectoId : ''); }, 1800); return; }
+  const verbo = { creada: '✓ Tarea creada', actualizada: '✓ Tarea actualizada', borrada: '✓ Tarea borrada', seguimiento: '✓ Seguimiento anotado', seguimiento_act: '✓ Seguimiento actualizado', proyecto: '✓ Proyecto creado', tarea_proyecto: '✓ Tarea de proyecto', tarea_proyecto_act: '✓ Tarea de proyecto actualizada' }[a.tipo] || '✓ Listo';
+  const cuando = a.fecha || a.hora ? ' · ' + fechaBonita(a.fecha, a.hora) : '';
+  const cal = a.calendario ? ' · en tu calendario' : '';
+  const hecha = a.estado === 'completada' && a.tipo === 'actualizada' ? ' (hecha)' : '';
+  const el = document.createElement('div'); el.className = 'accion';
+  el.textContent = verbo + ': ' + a.titulo + hecha + cuando + cal + (extra || '');
+  $('panelChat').appendChild(el); $('panelChat').scrollTop = 1e9;
+}
+function avisoAccion(texto) {
+  const el = document.createElement('div'); el.className = 'accion mal'; el.textContent = texto;
+  $('panelChat').appendChild(el); $('panelChat').scrollTop = 1e9;
+}
 var ocupado = false;
 async function enviar(texto) {
   texto = (texto || '').trim(); if (!texto || ocupado) return;
@@ -243,7 +316,7 @@ async function enviar(texto) {
   try {
     const r = await api('chat', { mensaje: texto, historial: hist.slice(-10) });
     hist.push({ rol: 'ruben', texto }, { rol: 'maria', texto: r.texto }); hist = hist.slice(-40); store.set('maria-hist', hist);
-    pintarMsg('maria', r.texto); if (r.area) ponerArea(r.area);
+    pintarMsg('maria', r.texto); (r.acciones || []).forEach(a => mostrarAccion(a)); if (r.area) ponerArea(r.area);
     if ((r.cambios || []).indexOf('tareas') >= 0) cargarTareas();
     ocupado = false; decir(r.texto);
   } catch (e) {
@@ -320,6 +393,17 @@ function elegirVoz(u) {
   u.lang = v ? v.lang : 'es-MX'; if (v) u.voice = v; u.rate = 0.97; u.pitch = 1.08;
 }
 function decir(texto) {
+  if (vozOn && window.vozMaria && localStorage.getItem('maria-voz-servidor') !== 'no') {
+    orb.mode = 'thinking';
+    vozMaria(texto, () => { orb.mode = 'idle'; estado(''); despuesDeHablar(); }).then(a => {
+      if (a) { orb.mode = 'speaking'; estado(sesion ? 'MARÍA ESTÁ HABLANDO · TOCA ■ PARA TERMINAR' : 'MARÍA ESTÁ HABLANDO · TOCA EL MICRÓFONO PARA CALLARLA'); }
+      else decirLocal(texto);
+    });
+    return;
+  }
+  decirLocal(texto);
+}
+function decirLocal(texto) {
   if (!vozOn || !window.speechSynthesis) { orb.mode = 'idle'; estado(''); despuesDeHablar(); return; }
   try {
     const u = new SpeechSynthesisUtterance(texto); elegirVoz(u);
@@ -329,7 +413,7 @@ function decir(texto) {
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   } catch (e) { orb.mode = 'idle'; }
 }
-function callar() { try { speechSynthesis.cancel(); } catch (e) {} orb.mode = 'idle'; estado(''); }
+function callar() { try { if (window.callarMaria) callarMaria(); speechSynthesis.cancel(); } catch (e) {} orb.mode = 'idle'; estado(''); }
 function estado(t) { $('status').textContent = t; }
 
 /* ───── Plática en vivo (voz en tiempo real, se puede interrumpir) ─────
@@ -378,7 +462,7 @@ function conectarVivo(token, modelo, info) {
     vivo.ws = ws; vivo.modelo = modelo; vivo.recibioAudio = false;
     ws.onopen = () => ws.send(JSON.stringify({ setup: {
       model: 'models/' + modelo,
-      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: info.voz || 'Achernar' } } } },
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: vozElegida() || info.voz || 'Sulafat' } } } },
       systemInstruction: { parts: [{ text: info.sistema }] },
       tools: [{ functionDeclarations: info.herramientas }],
       inputAudioTranscription: {}, outputAudioTranscription: {}
@@ -464,24 +548,32 @@ function lineaVivo(rol, txt) {
     const d = document.createElement('div'); d.className = 'msg ' + (rol === 'ruben' ? 'me' : 'ai');
     $('panelChat').appendChild(d); l = vivo.lineas[rol] = { el: d, texto: '' };
   }
-  l.texto += txt; l.el.textContent = l.texto.trim(); $('panelChat').scrollTop = 1e9;
+  l.texto += txt.replace(/<[^>]*>/g, ''); l.el.textContent = l.texto.replace(/\s+/g, ' ').trim(); $('panelChat').scrollTop = 1e9;
 }
 function cerrarLinea(rol) {
   const l = vivo.lineas[rol]; if (!l) return; vivo.lineas[rol] = null;
-  const texto = l.texto.trim(); if (!texto) { l.el.remove(); return; }
+  const texto = l.texto.replace(/\s+/g, ' ').trim(); if (!texto) { l.el.remove(); return; }
   vivo.guardar.push({ rol, texto }); hist.push({ rol, texto }); hist = hist.slice(-40); store.set('maria-hist', hist);
-  if (rol === 'ruben') { const a = detectarArea(texto); if (a) { vivo.area = a; ponerArea(a); } }
+  if (rol === 'ruben') { vivo.ultimoRuben = texto; vivo.herramientasTurno = 0; const a = detectarArea(texto); if (a) { vivo.area = a; ponerArea(a); } }
 }
 
 async function atenderHerramientas(llamadas) {
   estado('REVISANDO…');
   const respuestas = await Promise.all(llamadas.map(async c => {
     if (c.args && c.args.area) { vivo.area = c.args.area; ponerArea(c.args.area); }
+    vivo.herramientasTurno = (vivo.herramientasTurno || 0) + 1;
+    if (c.name === 'pensar' && CFG.rapido) {
+      estado('PENSANDO…');
+      try { const r = await apiRapido('pensar', c.args || {}); return { id: c.id, name: c.name, response: { resultado: { respuesta: r.respuesta } } }; }
+      catch (e) { /* si el carril rápido falla, se usa el servidor normal */ }
+    }
     try {
       const r = await api('herramienta', { nombre: c.name, args: c.args || {} });
       if ((r.cambios || []).indexOf('tareas') >= 0) cargarTareas();
+      (r.acciones || []).forEach(a => mostrarAccion(a));
+      if (r.resultado && r.resultado.error) avisoAccion('⚠ No se pudo: ' + r.resultado.error);
       return { id: c.id, name: c.name, response: { resultado: r.resultado } };
-    } catch (e) { return { id: c.id, name: c.name, response: { error: e.message } }; }
+    } catch (e) { avisoAccion('⚠ No se pudo guardar: ' + e.message); return { id: c.id, name: c.name, response: { error: e.message } }; }
   }));
   if (vivo.ws && vivo.ws.readyState === 1) vivo.ws.send(JSON.stringify({ toolResponse: { functionResponses: respuestas } }));
 }
@@ -494,7 +586,22 @@ function manejarVivo(m) {
   if (sc.inputTranscription && sc.inputTranscription.text) lineaVivo('ruben', sc.inputTranscription.text);
   if (sc.outputTranscription && sc.outputTranscription.text) lineaVivo('maria', sc.outputTranscription.text);
   ((sc.modelTurn && sc.modelTurn.parts) || []).forEach(p => { if (p.inlineData && /audio/.test(p.inlineData.mimeType || '')) reproducir(p.inlineData.data, p.inlineData.mimeType); });
-  if (sc.turnComplete) { cerrarLinea('ruben'); cerrarLinea('maria'); }
+  if (sc.turnComplete) {
+    const dijo = vivo.lineas.maria ? vivo.lineas.maria.texto : '';
+    cerrarLinea('ruben'); cerrarLinea('maria');
+    if (!vivo.herramientasTurno && /\b(agend|anot|apunt|guard|registr|ya qued|listo|calendario|record(a|é)torio|lo (puse|mov|marqu|borr))/i.test(dijo) && vivo.ultimoRuben) rescatar(vivo.ultimoRuben);
+    vivo.herramientasTurno = 0;
+  }
+}
+
+/* Red de seguridad: si en vivo dijo que lo hizo pero no usó su herramienta, lo hacemos por el camino de texto */
+async function rescatar(pedido) {
+  vivo.ultimoRuben = null;
+  try {
+    const r = await api('chat', { mensaje: pedido + '\n\n[Aviso del sistema: esto TODAVÍA NO se ha guardado. Hazlo ahora con tus herramientas, sin preguntar si va al calendario.]', historial: hist.slice(-8) });
+    if ((r.acciones || []).length) { r.acciones.forEach(a => mostrarAccion(a, ' (respaldo)')); cargarTareas(); }
+    else if (/\b(agend|anot|record|guard|mueve|pasa|borra|termin)/i.test(pedido)) avisoAccion('⚠ Eso no se guardó. Repíteselo o escríbelo.');
+  } catch (e) { avisoAccion('⚠ Eso no se guardó: ' + e.message); }
 }
 
 function textoAVivo(texto, oculto) {

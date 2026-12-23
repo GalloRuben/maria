@@ -2,7 +2,7 @@
   "name": "María",
   "short_name": "María",
   "description": "Tu asistente personal",
-  "start_url": "./",
+  "start_url": "principal.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#04060c",
@@ -24,9 +24,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Platicar con María",
-      "short_name": "Platicar",
-      "url": "./?accion=platicar",
+      "name": "Trabajo",
+      "short_name": "Trabajo",
+      "url": "trabajo.html",
       "icons": [
         {
           "src": "icon-192.png",
@@ -35,9 +35,9 @@
       ]
     },
     {
-      "name": "Mi resumen del día",
-      "short_name": "Mi resumen",
-      "url": "./?accion=resumen",
+      "name": "Personal",
+      "short_name": "Personal",
+      "url": "personal.html",
       "icons": [
         {
           "src": "icon-192.png",
@@ -46,9 +46,20 @@
       ]
     },
     {
-      "name": "Nueva tarea",
-      "short_name": "Nueva tarea",
-      "url": "./?accion=tarea",
+      "name": "Escuela",
+      "short_name": "Escuela",
+      "url": "escuela.html",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Finanzas",
+      "short_name": "Finanzas",
+      "url": "finanzas.html",
       "icons": [
         {
           "src": "icon-192.png",
