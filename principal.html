@@ -655,5 +655,44 @@ function caerAModoNormal(msg) {
   setInterval(PRIMERO, 2000);
 })();
 </script>
+<script>
+/* ── Avisos de María: notificaciones del celular con Firebase Cloud Messaging ── */
+(function () {
+  if (window.__ES_DEMO || !('serviceWorker' in navigator) || !('Notification' in window) || location.protocol !== 'https:') return;
+  let C = {}; try { C = JSON.parse(localStorage.getItem('maria-cfg') || '{}'); } catch (e) {}
+  if (!C.url || !C.token) return;
+  const api = async (action, data) => { const r = await fetch(C.url, { method: 'POST', body: JSON.stringify({ token: C.token, action, data: data || {}, area: 'principal' }) }); const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Error del servidor'); return j.data; };
+  const cargar = src => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => mal(new Error('No cargó ' + src)); document.head.appendChild(s); });
+  async function sacarToken() {
+    if (!window.firebase) { await cargar('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js'); await cargar('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js'); }
+    if (!window.FIREBASE_CONFIG) await cargar('firebase-config.js');
+    if (/__/.test(window.FIREBASE_CONFIG.apiKey)) throw new Error('Falta la configuración de Firebase');
+    if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
+    const reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    return firebase.messaging().getToken({ vapidKey: window.FIREBASE_VAPID, serviceWorkerRegistration: reg });
+  }
+  const aparato = () => (/Android/i.test(navigator.userAgent) ? 'Android' : /Windows/i.test(navigator.userAgent) ? 'Windows' : /Mac/i.test(navigator.userAgent) ? 'Mac' : 'Otro') + (matchMedia('(display-mode: standalone)').matches ? ' · app' : ' · navegador');
+  async function registrar(probar) {
+    const t = await sacarToken();
+    if (!t) throw new Error('Firebase no dio el permiso');
+    if (localStorage.getItem('maria-push') !== t) { await api('pushRegistrar', { token: t, aparato: aparato() }); localStorage.setItem('maria-push', t); }
+    if (probar) await api('pushProbar');
+  }
+  const b = document.createElement('button');
+  b.id = 'btnAvisos'; b.textContent = '🔔 Activar avisos';
+  b.style.cssText = 'position:fixed;top:14px;right:70px;z-index:30;padding:8px 14px;border-radius:999px;border:1px solid rgba(120,220,255,.5);background:rgba(6,16,30,.85);color:#bfefff;font:600 13px system-ui;cursor:pointer;backdrop-filter:blur(6px)';
+  b.onclick = async () => {
+    try {
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') { toast('Sin el permiso de notificaciones no te puedo avisar. Actívalo en los ajustes de la app.'); return; }
+      b.textContent = 'Activando…'; await registrar(true); b.remove(); toast('✓ Avisos activados. Te debe llegar uno de prueba.');
+    } catch (e) { b.textContent = '🔔 Activar avisos'; toast('No se activaron: ' + e.message); }
+  };
+  window.activarAvisos = b.onclick;
+  if (Notification.permission === 'granted' && localStorage.getItem('maria-push')) registrar(false).catch(() => {});   // refresca el permiso en silencio
+  else if (Notification.permission !== 'denied') document.body.appendChild(b);
+})();
+</script>
 </body>
 </html>
