@@ -9,7 +9,7 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { for (const c of l) if ('focus' in c) { c.navigate(url).catch(() => {}); return c.focus(); } return clients.openWindow(url); }));
 });
 // Guarda la app en el dispositivo para que abra rápido aunque la señal esté mala.
-const CACHE = 'maria-v10';
+const CACHE = 'maria-v11';
 const ARCHIVOS = ['./', 'index.html', 'principal.html', 'trabajo.html', 'personal.html', 'escuela.html', 'finanzas.html', 'iglesia.html', 'manifest.json', 'firebase-config.js', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });

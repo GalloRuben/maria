@@ -809,7 +809,7 @@ function entenderCuando(txt, base) {
 function abrirCampoFecha(inp) { // convierte un selector de fecha en "dímelo con tus palabras"
   if (inp.dataset.libre) return; inp.dataset.libre = '1';
   const caja = document.createElement('div'); caja.className = 'cuando';
-  caja.innerHTML = `<div class="cuando-in"><input type="text" placeholder="Ej. el jueves a las 9 · mañana en la tarde · 22 de dic 9 am" aria-label="¿Para cuándo?" autocomplete="off"><button type="button" class="cuando-mic" aria-label="Dictar la fecha" title="Dictar">🎤</button></div><div class="cuando-ok"></div><button type="button" class="cuando-cal">Elegir en el calendario</button>`;
+  caja.innerHTML = `<div class="cuando-in"><input type="text" placeholder="Ej. el jueves a las 9 · mañana en la tarde · 22 de dic 9 am" aria-label="¿Para cuándo?" autocomplete="off"></div><div class="cuando-ok"></div><button type="button" class="cuando-cal">Elegir en el calendario</button>`;
   inp.style.display = 'none'; inp.parentNode.insertBefore(caja, inp.nextSibling);
   const tx = caja.querySelector('input'), ok = caja.querySelector('.cuando-ok'), form = inp.form || inp.closest('form,dialog,.form');
   const pon = () => { const r = entenderCuando(tx.value, D && D.hoy); if (!tx.value) { ok.textContent = inp.value ? '→ ' + cap(dd(inp.value).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })) : ''; return; }
@@ -818,7 +818,7 @@ function abrirCampoFecha(inp) { // convierte un selector de fecha en "dímelo co
     const th = form && form.querySelector('input[type=time]'); if (r.hora && th) { th.value = r.hora; th.dispatchEvent(new Event('change', { bubbles: true })); } };
   tx.oninput = pon; pon();
   caja.querySelector('.cuando-cal').onclick = () => { inp.style.display = ''; caja.querySelector('.cuando-cal').remove(); };
-  caja.querySelector('.cuando-mic').onclick = () => { const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return toast('Tu navegador no deja dictar; escríbelo.'); const r = new R(); r.lang = 'es-MX'; r.onresult = e => { tx.value = e.results[0][0].transcript; pon(); }; r.start(); toast('Dime para cuándo…'); };
+  if (caja.querySelector('.cuando-mic')) caja.querySelector('.cuando-mic').onclick = () => { const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return toast('Tu navegador no deja dictar; escríbelo.'); const r = new R(); r.lang = 'es-MX'; r.onresult = e => { tx.value = e.results[0][0].transcript; pon(); }; r.start(); toast('Dime para cuándo…'); };
 }
 (function () { const orig = HTMLDialogElement.prototype.showModal; HTMLDialogElement.prototype.showModal = function () { try { this.querySelectorAll('input[type=date]').forEach(abrirCampoFecha); } catch (e) {} return orig.apply(this, arguments); }; })();
 

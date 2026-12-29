@@ -142,7 +142,7 @@ textarea{height:70px;padding:8px 10px;width:100%}
 .av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:13px;flex-shrink:0}
 .person .hd b{font-family:var(--fh);font-size:17px}
 .person .hd span{font-size:12px;color:var(--muted)}
-.qa{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.qa{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.tema{padding:10px 0;border-top:1px solid var(--line)}.tema:first-of-type{border-top:none}.tema .t1{font-weight:600;font-size:14px}.tema.late .t1{color:var(--late)}.tema .dijo{flex:1;min-width:200px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;font-size:13px}.qa .btn.sm{padding:5px 10px;font-size:12px}
 .hist{max-height:220px;overflow:auto;margin:4px 0 6px}
 .hist .it{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 .hist .it small{display:block;color:var(--muted);font-size:11px;margin-bottom:2px}
@@ -400,6 +400,7 @@ function vPanel() {
     <div class="card kpi" data-go="proyectos"><b>${k.proyectos}</b><span>proyectos activos</span></div>
     <div class="card kpi" data-go="agenda"><b>${k.eventosHoy}</b><span>eventos hoy</span></div>
   </div>
+  ${atencion()}
   <div class="grid two">
     <div>${(() => { const l = D.seguimientos.filter(tocaHoy); return l.length ? `<h2>Hoy toca preguntar <small>${l.length}</small></h2>${l.map(x => segItem(x)).join('')}` : ''; })()}
       <h2>Lo que se está atorando <small>${D.alertas.length || ''}</small></h2>
@@ -411,6 +412,18 @@ function vPanel() {
       <h2>Proyectos</h2>
       ${act.length ? act.map(projRow).join('') : '<div class="card empty">Sin proyectos activos. Dile a María: "crea un proyecto…"</div>'}</div>
   </div>`;
+}
+/* Lo que requiere atención: errores del revisor, fuentes caídas y correos importantes */
+function atencion() {
+  const R = D.revisor || { casos: [], fuentes: [] }, l = [];
+  (R.fuentes || []).filter(f => !f.ok && f.error && !/^Sin (llaves|acceso)$/.test(f.error)).forEach(f => l.push({ n: 'alta', t: f.nombre + ' no conecta', d: f.error, go: 'revisor' }));
+  (R.casos || []).filter(c => c.estado !== 'Resuelto' && c.prioridad === 'Alta').forEach(c => l.push({ n: 'alta', t: c.titulo, d: c.accion, go: 'revisor' }));
+  (D.correos || []).forEach(m => l.push({ n: 'hoy', t: '✉ ' + m.asunto, d: 'De ' + m.de + ' · ' + m.fecha.slice(5), url: m.liga }));
+  const medias = (R.casos || []).filter(c => c.estado !== 'Resuelto' && c.prioridad === 'Media').length;
+  if (!l.length && !medias) return '';
+  return `<div class="card" style="margin-bottom:14px;border-left:4px solid var(--late)"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1;font-size:15px">Requiere atención <small style="color:var(--muted);font-weight:400">${l.length}</small></b>${medias ? `<button class="btn sm ghost" data-go="revisor">+${medias} por revisar</button>` : ''}</div>
+    ${l.slice(0, 8).map(a => `<div class="row alert ${a.n}" ${a.url ? `data-url="${esc(a.url)}"` : `data-go="${a.go}"`} style="cursor:pointer;margin-bottom:4px"><div class="tx"><div class="t1">${esc(a.t)}</div><div class="t2">${esc(a.d || '')}</div></div></div>`).join('')}
+    ${l.length > 8 ? `<div style="font-size:12px;color:var(--muted);margin-top:4px">y ${l.length - 8} más en el Revisor</div>` : ''}</div>`;
 }
 const evRow = e => `<div class="row evt ${e.trabajo ? 'work' : ''}"><div class="mono" style="font-size:12px;color:var(--acc);width:92px">${e.inicio ? e.inicio + '–' + e.fin : 'todo el día'}</div><div class="tx"><div class="t1">${esc(e.titulo)}</div></div></div>`;
 const projRow = p => { const r = resumenP(p); return `<div class="row" data-proy="${p.id}" style="cursor:pointer"><div class="tx"><div class="t1">${esc(p.nombre)}</div><div class="t2">${r.hechas} de ${r.total} tareas · ${fd(r.ini)} → ${fd(r.fin)}${r.late ? ' · ' + r.late + ' atrasada' + (r.late > 1 ? 's' : '') : ''}</div><div class="bar" style="margin-top:6px"><i style="width:${r.pct}%;background:${p.color || 'var(--acc)'}"></i></div></div><b>${r.pct}%</b></div>`; };
@@ -546,7 +559,7 @@ function segItem(x, junta) {
     <div class="tx" data-abrir="${x.fila}" style="cursor:pointer"><div class="t1">${esc(x.seguimiento)}</div>
       <div class="t2">${junta ? '' : esc(corto(x.responsable)) + ' · '}${esc(x.estado)}${x.fecha ? ' · límite ' + fd(x.fecha) : ''} · ${esc(x.origen || '')}</div>
       ${u ? `<div class="note"><span class="w">${fd(u.fecha)}:</span> ${esc(u.nota)}${u.compromiso ? ` <b>· se comprometió para el ${dLarga(u.compromiso)}</b>` : ''}</div>` : ''}
-      ${tocaHoy(x) ? `<div class="qa"><span style="font-size:13px;font-weight:600;align-self:center">¿Se hizo?</span><button class="btn sm ok" data-si="${x.fila}">Sí, ya quedó</button><button class="btn sm no" data-nos="${x.fila}">No, reagendar</button></div>` : ''}</div>
+      ${x.estado !== 'Hecho' ? `<div class="qa">${tocaHoy(x) ? '<span style="font-size:13px;font-weight:600;align-self:center">¿Se hizo?</span>' : ''}<button class="btn sm ok" data-si="${x.fila}">✓ Listo</button><button class="btn sm ghost" data-junta="${x.fila}">Siguiente junta</button><button class="btn sm ghost" data-nos="${x.fila}">Anotar</button></div>` : ''}</div>
     ${x.aviso && x.estado !== 'Hecho' ? `<span class="ask ${tocaHoy(x) ? 'due' : ''}">Preguntar ${tocaHoy(x) ? 'hoy' : dLarga(x.aviso)}</span>` : ''}</div>`;
 }
 function vSegs() {
@@ -561,47 +574,60 @@ function vSegs() {
   ${hoyL.length ? `<h2>Hoy toca preguntar <small>${hoyL.length}</small></h2>${hoyL.map(x => segItem(x)).join('')}` : ''}
   <h2>${hoyL.length ? 'Los demás' : 'Seguimientos'} <small>${resto.length}</small></h2>${resto.map(x => segItem(x)).join('') || '<div class="card empty">Nada aquí.</div>'}`;
 }
-/* ── Junta diaria ── */
+/* ── Junta: los temas que tocan hoy, por persona (sin gente en cero) ── */
+let JV = { despues: false };
+const nomP = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s*\(.*\)/, '').trim().split(/\s+/)[0];
+const esGeneral = r => !r || /^(general|todos|equipo|tema)/i.test(String(r).trim());
 function vJunta() {
-  const quien = sigo();
-  const abiertos = D.seguimientos.filter(x => x.estado !== 'Hecho' && /trabajo/i.test(x.area || 'Trabajo'));
-  const semana = iso(masD(dd(D.hoy), 6));
-  const finT = t => t.fin || finDe(t.inicio, t.dur);
-  const tareas = D.tareas.filter(t => (+t.avance || 0) < 100 && !D.tareas.some(k => k.padre === t.id) && t.inicio <= semana && D.proyectos.some(p => p.id === t.proyectoId && p.estado === 'Activo'));
+  const abiertos = D.seguimientos.filter(x => x.estado !== 'Hecho');
+  const tocan = abiertos.filter(x => !x.aviso || x.aviso <= D.hoy), luego = abiertos.filter(x => x.aviso && x.aviso > D.hoy);
+  const lista = JV.despues ? luego : tocan;
+  const grupos = []; const meter = (k, n, x) => { let g = grupos.find(g => g.k === k); if (!g) grupos.push(g = { k, n, l: [] }); g.l.push(x); };
+  lista.forEach(x => esGeneral(x.responsable) ? meter('_general', 'Temas generales', x) : meter(nomP(x.responsable), x.responsable, x));
+  grupos.sort((a, b) => (a.k === '_general' ? -1 : b.k === '_general' ? 1 : b.l.length - a.l.length));
+  grupos.forEach(g => g.l.sort((a, b) => (a.fecha && a.fecha < D.hoy ? 0 : 1) - (b.fecha && b.fecha < D.hoy ? 0 : 1)));
   const ords = D.ordenes || [];
-  let h = `<div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:6px"><div style="flex:1"><div class="mono" style="color:var(--acc)">Junta diaria</div><h2 style="margin:2px 0 0;font-size:22px">${cap(dd(D.hoy).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }))}</h2></div>
-    <span class="tag hoy">${abiertos.filter(tocaHoy).length} por preguntar</span><span class="tag alta">${abiertos.filter(x => x.fecha && x.fecha < D.hoy).length} vencidos</span></div>
-    <div style="font-size:13px;color:var(--muted);margin:0 2px 8px">Repasa con cada quien: primero lo que toca preguntar hoy, luego lo abierto. Anota lo que te digan y cuándo se comprometen.</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 2px 14px;align-items:center"><span style="font-size:12px;color:var(--muted)">A quién sigo:</span>${D.equipo.filter(e => e !== 'Otra persona').map(e => `<button class="tag" data-sigo="${esc(e)}" style="border:none;cursor:pointer;${quien.includes(e) ? 'background:var(--text);color:var(--card)' : ''}">${esc(corto(e))}</button>`).join('')}</div>`;
-  if (ords.length) h += `<div class="card" style="margin-bottom:14px"><div class="sub" style="margin-top:0">Órdenes por revisar</div>${ords.map(o => `<div class="row" style="margin-bottom:4px"><div class="tx"><div class="t1">#${esc(o.num)} · ${esc(o.cliente)}</div><div class="t2">${esc(o.motivo)}</div></div><span class="tag ${o.nivel}">${esc(o.etiqueta)}</span></div>`).join('')}</div>`;
-  quien.forEach(q => {
-    const mios = abiertos.filter(x => x.responsable === q), hoyL = mios.filter(tocaHoy), resto = mios.filter(x => !tocaHoy(x));
-    const atras = mios.filter(x => x.fecha && x.fecha < D.hoy).length, quietos = mios.filter(x => { const m = x.actualizado || x.agregado; return m && (dd(D.hoy) - dd(m)) / 864e5 >= 2; }).length;
-    const ts = tareas.filter(t => t.responsable === q);
-    h += `<div class="card person"><div class="hd">${avatar(q)}<div style="flex:1"><b>${esc(q.replace(/\s*\(.*\)/, ''))}</b><br><span>${(q.match(/\((.*)\)/) || [])[1] ? esc(q.match(/\((.*)\)/)[1]) + ' · ' : ''}${mios.length} ${mios.length === 1 ? 'abierto' : 'abiertos'}${atras ? ' · <span style="color:var(--late);font-weight:600">' + atras + ' atrasado' + (atras > 1 ? 's' : '') + '</span>' : ''}${quietos ? ' · ' + quietos + ' sin mover' : ''}${ts.length ? ' · ' + ts.length + (ts.length === 1 ? ' tarea' : ' tareas') + ' de proyecto' : ''}</span></div><button class="btn sm ghost" data-nuevoq="${esc(q)}">+ Acuerdo</button></div>
-      ${hoyL.length ? `<div class="sub">Toca preguntar hoy</div>${hoyL.map(x => segItem(x, true)).join('')}` : ''}
-      ${resto.length ? `<div class="sub">Abiertos</div>${resto.map(x => segItem(x, true)).join('')}` : ''}
-      ${/^Sarah/.test(q) && D.revisor && (D.revisor.kanban || []).some(k => k.hay <= k.min) ? `<div class="sub">Material por pedir (kanban y MRO)</div>${D.revisor.kanban.filter(k => k.hay <= k.min).map(k => `<div class="row" data-go="revisor" style="cursor:pointer;margin-bottom:4px"><div class="tx"><div class="t1">${esc(k.desc)}</div><div class="t2">${esc(k.tipo)} · hay ${k.hay}, mínimo ${k.min} · pedir ${k.max - k.hay}</div></div><span class="st late">Pedir</span></div>`).join('')}` : ''}
-      ${ts.length ? `<div class="sub">Proyectos esta semana</div>${ts.map(t => { const p = D.proyectos.find(p => p.id === t.proyectoId); return `<div class="row" data-proy="${t.proyectoId}" style="cursor:pointer;margin-bottom:4px"><div class="tx"><div class="t1">${esc(t.titulo)}</div><div class="t2">${esc(p ? p.nombre : '')} · ${fd(t.inicio)} → ${fd(finT(t))} · ${t.avance || 0}%</div></div>${finT(t) < D.hoy ? '<span class="st late">Atrasada</span>' : ''}</div>`; }).join('')}` : ''}
-      ${!mios.length && !ts.length ? '<div style="font-size:13px;color:var(--muted)">Nada pendiente con esta persona.</div>' : ''}</div>`;
+  let h = `<div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:10px"><div style="flex:1"><div class="mono" style="color:var(--acc)">Junta</div><h2 style="margin:2px 0 0;font-size:22px">${JV.despues ? 'Más adelante' : cap(dd(D.hoy).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }))}</h2></div>
+    <span class="tag hoy">${lista.length} ${lista.length === 1 ? 'tema' : 'temas'}</span>
+    <button class="btn sm ghost" data-jv="1">${JV.despues ? '← Junta de hoy' : 'Más adelante (' + luego.length + ')'}</button><button class="btn sm" data-nuevotema="1">+ Tema</button></div>`;
+  if (!JV.despues && ords.length) h += `<div class="card" style="margin-bottom:12px"><div class="sub" style="margin-top:0">Órdenes por revisar</div>${ords.map(o => `<div class="row" style="margin-bottom:4px"><div class="tx"><div class="t1">#${esc(o.num)} · ${esc(o.cliente)}</div><div class="t2">${esc(o.motivo)}</div></div></div>`).join('')}</div>`;
+  if (!grupos.length) h += `<div class="card empty">${JV.despues ? 'No hay temas para después.' : 'No hay temas para esta junta. 🎉'}</div>`;
+  grupos.forEach(g => {
+    h += `<div class="card person" style="margin-bottom:12px"><div class="hd">${g.k === '_general' ? '<span class="av" style="background:var(--acc)">★</span>' : avatar(g.n)}<div style="flex:1"><b>${esc(g.k === '_general' ? g.n : g.n.replace(/\s*\(.*\)/, ''))}</b><br><span>${g.l.length} ${g.l.length === 1 ? 'tema' : 'temas'}</span></div></div>
+      ${g.l.map(x => temaJunta(x)).join('')}</div>`;
   });
   return h;
 }
+function temaJunta(x) {
+  const u = ultima(x), late = x.fecha && x.fecha < D.hoy;
+  return `<div class="tema ${late ? 'late' : ''}" data-tema="${x.fila}">
+    <div class="t1" data-abrir="${x.fila}" style="cursor:pointer">${esc(x.seguimiento)}${late ? ' <span class="tag alta" style="font-size:11px">vencido</span>' : ''}</div>
+    ${u ? `<div class="note"><span class="w">${fd(u.fecha)}:</span> ${esc(u.nota)}${u.compromiso ? ` <b>· se comprometió para el ${dLarga(u.compromiso)}</b>` : ''}</div>` : ''}
+    ${JV.despues && x.aviso ? `<div class="t2">Se revisa el ${dLarga(x.aviso)}</div>` : ''}
+    <div class="qa"><input class="dijo" data-dijo="${x.fila}" placeholder="¿Qué dijeron? Ej. lo hace el miércoles, pregúntale el lunes" enterkeyhint="send"><button class="btn sm ok" data-si="${x.fila}">✓ Listo</button><button class="btn sm ghost" data-junta="${x.fila}">Siguiente junta</button></div></div>`;
+}
+/* Lo que escribes en "¿Qué dijeron?" lo entiende María: anota la nota, el compromiso y cuándo volver a preguntar */
+async function dijeron(x, texto, el) {
+  texto = String(texto || '').trim(); if (!texto) return;
+  if (el) { el.disabled = true; el.value = 'Anotando…'; }
+  try {
+    const r = await api('chat', { contexto: 'trabajo', historial: [], mensaje: `Sobre el seguimiento fila ${x.fila} ("${x.seguimiento}", de ${x.responsable || 'tema general'}), en la junta de hoy ${D.hoy}: ${texto}\n\nUsa anotar_seguimiento con fila ${x.fila}: pon en nota lo que dijeron, en compromiso la fecha a la que se comprometieron si la hay, y en junta la fecha en que hay que volver a preguntar (si dice "el lunes", "el próximo lunes", etc.). Si dice que ya quedó, hecho=true. Contesta en una frase corta qué anotaste.` });
+    toast(r.texto || 'Anotado'); cargar();
+  } catch (e) { toast('No se anotó: ' + e.message); if (el) { el.disabled = false; el.value = texto; } }
+}
 function detalleSeg(x) {
-  const d = $('dlg'), sug = x.fecha && x.fecha >= D.hoy ? x.fecha : '';
-  d.innerHTML = `<form method="dialog" style="padding:4px"><div style="display:flex;gap:10px;align-items:center">${avatar(x.responsable)}<div style="flex:1"><div style="font-size:18px;font-weight:600;font-family:var(--fh)">${esc(x.seguimiento)}</div><div style="font-size:12px;color:var(--muted)">${esc(x.responsable)}${x.cierra ? ' · lo cierra ' + esc(corto(x.cierra)) : ''} · ${esc(x.origen || '')} · ${esc(x.estado)}</div></div><button class="btn sm ghost" value="x">Cerrar</button></div>
-    <div class="sub">Bitácora</div><div class="hist">${bit(x).slice().reverse().map(b => `<div class="it"><small>${dLarga(b.fecha)}${b.autor ? ' · ' + esc(b.autor) : ''}${b.compromiso ? ' · se comprometió para el ' + dLarga(b.compromiso) : ''}</small>${esc(b.nota)}</div>`).join('') || '<div style="font-size:13px;color:var(--muted)">Sin notas todavía.</div>'}</div>
-    <div class="sub">Nueva nota</div>
-    <div class="form"><label class="wide">Qué te dijo<textarea name="nota" placeholder="Ej. Alex dijo que lo hace para el miércoles"></textarea></label>
-      <label>Se comprometió para<input type="date" name="compromiso" id="fComp" value="${esc(sug)}"></label>
-      <label>Preguntarle el<input type="date" name="aviso" id="fAviso" value="${esc(x.aviso || (sug ? sigHabil(sug) : ''))}"></label>
-      <label>Estado<select name="estado">${opts(D.estados, x.estado)}</select></label></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" type="button" id="dEdit">Editar datos</button><button class="btn" id="dOk">Guardar nota</button></div></form>`;
+  const d = $('dlg');
+  d.innerHTML = `<form method="dialog" style="padding:4px"><div style="display:flex;gap:10px;align-items:center">${esGeneral(x.responsable) ? '' : avatar(x.responsable)}<div style="flex:1"><div style="font-size:18px;font-weight:600;font-family:var(--fh)">${esc(x.seguimiento)}</div><div style="font-size:12px;color:var(--muted)">${esc(x.responsable || 'Tema general')} · ${esc(x.estado)}${x.aviso ? ' · se revisa el ' + dLarga(x.aviso) : ''}</div></div><button class="btn sm ghost" value="x">Cerrar</button></div>
+    <div class="sub">Bitácora</div><div class="hist">${bit(x).slice().reverse().map(b => `<div class="it"><small>${dLarga(b.fecha)}${b.compromiso ? ' · se comprometió para el ' + dLarga(b.compromiso) : ''}</small>${esc(b.nota)}</div>`).join('') || '<div style="font-size:13px;color:var(--muted)">Sin notas todavía.</div>'}</div>
+    <div class="sub">¿Qué pasó?</div>
+    <textarea id="dDijo" rows="3" style="width:100%" placeholder="Ej. Alex dijo que lo hace el miércoles; pregúntale el lunes"></textarea>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px"><button class="btn ghost" type="button" id="dEdit" style="margin-right:auto">Editar datos</button><button class="btn ghost" type="button" id="dJunta">Siguiente junta</button><button class="btn ok" type="button" id="dListo">✓ Ya quedó</button><button class="btn" type="button" id="dOk">Anotar</button></div></form>`;
   d.showModal();
-  $('fComp').onchange = () => { if ($('fComp').value) $('fAviso').value = sigHabil($('fComp').value); };
   $('dEdit').onclick = () => { d.close(); formSeg(x); };
-  $('dOk').onclick = async ev => { ev.preventDefault(); const f = Object.fromEntries(new FormData(d.querySelector('form')));
-    try { await api('segNota', { fila: x.fila, seguimientoActual: x.seguimiento, nota: f.nota, compromiso: f.compromiso, aviso: f.aviso, estado: f.estado }); d.close(); toast('Nota guardada' + (f.aviso ? ' · te recuerdo el ' + dLarga(f.aviso) : '')); cargar(); } catch (e) { toast(e.message); } };
+  const rapido = async (datos, msg) => { try { await api('segNota', Object.assign({ fila: x.fila, seguimientoActual: x.seguimiento }, datos)); d.close(); toast(msg); cargar(); } catch (e) { toast(e.message); } };
+  $('dListo').onclick = () => rapido({ nota: $('dDijo').value || 'Confirmado: ya quedó.', estado: 'Hecho', aviso: '' }, '¡Listo! Marcado como hecho');
+  $('dJunta').onclick = () => { const f = sigHabil(D.hoy); rapido({ nota: $('dDijo').value || ('Se pasa a la junta del ' + dLarga(f) + '.'), aviso: f }, 'Pasado a la junta del ' + dLarga(f)); };
+  $('dOk').onclick = ev => { ev.preventDefault(); const t = $('dDijo').value; if (!t.trim()) return toast('Escribe qué pasó'); d.close(); dijeron(x, t); };
 }
 
 /* ── Revisor: casos, envíos, backorder ── */
@@ -807,7 +833,7 @@ function entenderCuando(txt, base) {
 function abrirCampoFecha(inp) { // convierte un selector de fecha en "dímelo con tus palabras"
   if (inp.dataset.libre) return; inp.dataset.libre = '1';
   const caja = document.createElement('div'); caja.className = 'cuando';
-  caja.innerHTML = `<div class="cuando-in"><input type="text" placeholder="Ej. el jueves a las 9 · mañana en la tarde · 22 de dic 9 am" aria-label="¿Para cuándo?" autocomplete="off"><button type="button" class="cuando-mic" aria-label="Dictar la fecha" title="Dictar">🎤</button></div><div class="cuando-ok"></div><button type="button" class="cuando-cal">Elegir en el calendario</button>`;
+  caja.innerHTML = `<div class="cuando-in"><input type="text" placeholder="Ej. el jueves a las 9 · mañana en la tarde · 22 de dic 9 am" aria-label="¿Para cuándo?" autocomplete="off"></div><div class="cuando-ok"></div><button type="button" class="cuando-cal">Elegir en el calendario</button>`;
   inp.style.display = 'none'; inp.parentNode.insertBefore(caja, inp.nextSibling);
   const tx = caja.querySelector('input'), ok = caja.querySelector('.cuando-ok'), form = inp.form || inp.closest('form,dialog,.form');
   const pon = () => { const r = entenderCuando(tx.value, D && D.hoy); if (!tx.value) { ok.textContent = inp.value ? '→ ' + cap(dd(inp.value).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })) : ''; return; }
@@ -816,7 +842,7 @@ function abrirCampoFecha(inp) { // convierte un selector de fecha en "dímelo co
     const th = form && form.querySelector('input[type=time]'); if (r.hora && th) { th.value = r.hora; th.dispatchEvent(new Event('change', { bubbles: true })); } };
   tx.oninput = pon; pon();
   caja.querySelector('.cuando-cal').onclick = () => { inp.style.display = ''; caja.querySelector('.cuando-cal').remove(); };
-  caja.querySelector('.cuando-mic').onclick = () => { const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return toast('Tu navegador no deja dictar; escríbelo.'); const r = new R(); r.lang = 'es-MX'; r.onresult = e => { tx.value = e.results[0][0].transcript; pon(); }; r.start(); toast('Dime para cuándo…'); };
+  if (caja.querySelector('.cuando-mic')) caja.querySelector('.cuando-mic').onclick = () => { const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return toast('Tu navegador no deja dictar; escríbelo.'); const r = new R(); r.lang = 'es-MX'; r.onresult = e => { tx.value = e.results[0][0].transcript; pon(); }; r.start(); toast('Dime para cuándo…'); };
 }
 (function () { const orig = HTMLDialogElement.prototype.showModal; HTMLDialogElement.prototype.showModal = function () { try { this.querySelectorAll('input[type=date]').forEach(abrirCampoFecha); } catch (e) {} return orig.apply(this, arguments); }; })();
 
@@ -852,6 +878,7 @@ setTimeout(function () {
 /* ── Interacción ── */
 function enlazar() {
   document.querySelectorAll('[data-go]').forEach(el => el.onclick = () => ir(el.dataset.go));
+  document.querySelectorAll('[data-url]').forEach(el => el.onclick = () => window.open(el.dataset.url, '_blank'));
   document.querySelectorAll('[data-proy]').forEach(el => el.onclick = () => ir('proyectos', el.dataset.proy));
   document.querySelectorAll('[data-alerta]').forEach(el => el.onclick = () => { const a = JSON.parse(el.dataset.alerta); if (a.p) ir('proyectos', a.p); else ir('seguimientos'); });
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
@@ -882,6 +909,11 @@ function enlazar() {
   document.querySelectorAll('[data-abrir]').forEach(el => el.onclick = ev => { if (ev.target.closest('button')) return; detalleSeg(segDe(el.dataset.abrir)); });
   document.querySelectorAll('[data-si]').forEach(el => el.onclick = async ev => { ev.stopPropagation(); const x = segDe(el.dataset.si); try { await api('segNota', { fila: x.fila, seguimientoActual: x.seguimiento, nota: 'Confirmado: ya quedó.', estado: 'Hecho', aviso: '' }); toast('¡Listo! Marcado como hecho'); cargar(); } catch (e) { toast(e.message); } });
   document.querySelectorAll('[data-nos]').forEach(el => el.onclick = ev => { ev.stopPropagation(); detalleSeg(segDe(el.dataset.nos)); });
+  document.querySelectorAll('[data-junta]').forEach(el => el.onclick = async ev => { ev.stopPropagation(); const x = segDe(el.dataset.junta), f = sigHabil(D.hoy);
+    try { el.disabled = true; await api('segNota', { fila: x.fila, seguimientoActual: x.seguimiento, nota: 'Se pasa a la junta del ' + dLarga(f) + '.', aviso: f }); toast('Pasado a la junta del ' + dLarga(f)); cargar(); } catch (e) { toast(e.message); el.disabled = false; } });
+  document.querySelectorAll('[data-jv]').forEach(el => el.onclick = () => { JV.despues = !JV.despues; pintar(); });
+  document.querySelectorAll('[data-nuevotema]').forEach(el => el.onclick = () => formSeg({ responsable: 'General', origen: 'Junta diaria 7:15' }));
+  document.querySelectorAll('[data-dijo]').forEach(el => el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); dijeron(segDe(el.dataset.dijo), el.value, el); } });
   document.querySelectorAll('[data-nuevoq]').forEach(el => el.onclick = () => formSeg({ responsable: el.dataset.nuevoq, origen: 'Junta diaria 7:15' }));
   document.querySelectorAll('.pr[data-tarea] .nm, .gb2[data-tarea]').forEach(el => el.onclick = () => formTarea(D.tareas.find(t => t.id === (el.dataset.tarea || el.closest('[data-tarea]').dataset.tarea))));
 }
@@ -898,8 +930,8 @@ function dialogo(titulo, campos, guardar, borrar) {
 function formSeg(x) {
   x = x || {};
   dialogo(x.fila ? 'Seguimiento' : 'Nuevo seguimiento', `
-    <label class="wide">Qué hay que seguir<input name="seguimiento" required value="${esc(x.seguimiento)}"></label>
-    <label>Responsable<select name="responsable">${opts(D.equipo, x.responsable || 'Yo (Rubén)')}</select></label>
+    <label class="wide">Qué hay que seguir<input name="seguimiento" ${x.fila ? '' : 'required'} value="${esc(x.seguimiento)}"></label>
+    <label>Para quién<select name="responsable">${opts(['General', ...D.equipo.filter(e => e !== 'General')], x.responsable || 'Yo (Rubén)')}</select></label>
     <label>Estado<select name="estado">${opts(D.estados, x.estado || 'Pendiente')}</select></label>
     <label>Fecha límite<input type="date" name="fecha" value="${esc(x.fecha)}"></label>
     <label>Origen<select name="origen">${opts(['Junta diaria 7:15', 'Correo', 'Teams', 'Llamada', 'WhatsApp', 'Idea / pendiente'], x.origen || 'Junta diaria 7:15')}</select></label>
@@ -923,7 +955,7 @@ function formProy(p) {
 function formTarea(t) {
   t = t || {};
   dialogo(t.id ? 'Tarea' : 'Nueva tarea', `
-    <label class="wide">Tarea<input name="titulo" required value="${esc(t.titulo)}"></label>
+    <label class="wide">Tarea<input name="titulo" ${t.id ? '' : 'required'} value="${esc(t.titulo)}"></label>
     <label>Responsable<select name="responsable">${opts(D.equipo, t.responsable || 'Yo (Rubén)')}</select></label>
     <label>Avance<select name="avance">${[0, 25, 50, 75, 100].map(v => `<option ${+t.avance === v ? 'selected' : ''} value="${v}">${v}%</option>`).join('')}</select></label>
     <label>Inicio<input type="date" name="inicio" value="${esc(t.inicio || D.hoy)}"></label>
