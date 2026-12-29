@@ -604,14 +604,65 @@ function temaJunta(x) {
     <div class="t1" data-abrir="${x.fila}" style="cursor:pointer">${esc(x.seguimiento)}${late ? ' <span class="tag alta" style="font-size:11px">vencido</span>' : ''}</div>
     ${u ? `<div class="note"><span class="w">${fd(u.fecha)}:</span> ${esc(u.nota)}${u.compromiso ? ` <b>· se comprometió para el ${dLarga(u.compromiso)}</b>` : ''}</div>` : ''}
     ${JV.despues && x.aviso ? `<div class="t2">Se revisa el ${dLarga(x.aviso)}</div>` : ''}
-    <div class="qa"><input class="dijo" data-dijo="${x.fila}" placeholder="¿Qué dijeron? Ej. lo hace el miércoles, pregúntale el lunes" enterkeyhint="send"><button class="btn sm ok" data-si="${x.fila}">✓ Listo</button><button class="btn sm ghost" data-junta="${x.fila}">Siguiente junta</button></div></div>`;
+    <div class="qa"><input class="dijo" data-dijo="${x.fila}" placeholder="Escribe o habla: muévelo para mañana…" enterkeyhint="send"><button class="btn sm ghost" data-hablar="${x.fila}">🎙 Hablar</button><button class="btn sm ok" data-si="${x.fila}">✓ Listo</button><button class="btn sm ghost" data-junta="${x.fila}">Siguiente junta</button></div></div>`;
+}
+/* "muévelo para mañana", "pásalo al lunes", "para el 15": lo entiende aquí mismo, sin elegir nada */
+const DIAS_ = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MESES_ = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function fechaDe(t) {
+  t = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const base = new Date(D.hoy + 'T12:00:00'), iso = d => d.toISOString().slice(0, 10), mas = n => { const d = new Date(base); d.setDate(d.getDate() + n); return d; };
+  if (/pasado ?manana/.test(t)) return iso(mas(2));
+  if (/\bmanana\b/.test(t)) return iso(mas(1));
+  if (/\bhoy\b/.test(t)) return D.hoy;
+  if (/(siguiente|proxima|otra) junta/.test(t)) return sigHabil(D.hoy);
+  let m = t.match(/en (\d+|un|una|dos|tres) (dia|dias|semana|semanas)/);
+  if (m) { const n = { un: 1, una: 1, dos: 2, tres: 3 }[m[1]] || +m[1]; return iso(mas(/semana/.test(m[2]) ? n * 7 : n)); }
+  if (/(proxima|siguiente|otra) semana/.test(t)) { const d = base.getDay(); return iso(mas(((8 - d) % 7) || 7)); }
+  const dias = DIAS_.map(x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  m = t.match(new RegExp('\\b(' + dias.join('|') + ')\\b'));
+  if (m) { const k = dias.indexOf(m[1]); return iso(mas((k - base.getDay() + 7) % 7 || 7)); }
+  m = t.match(/\b(\d{1,2}) de (\w+)/);
+  if (m && MESES_.indexOf(m[2]) >= 0) { const d = new Date(base.getFullYear(), MESES_.indexOf(m[2]), +m[1], 12); if (d < base) d.setFullYear(d.getFullYear() + 1); return iso(d); }
+  m = t.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+  if (m) { const d = new Date(base.getFullYear(), +m[2] - 1, +m[1], 12); if (d < base) d.setFullYear(d.getFullYear() + 1); return iso(d); }
+  m = t.match(/\b(?:el|para el|al) (\d{1,2})\b/);
+  if (m) { const d = new Date(base.getFullYear(), base.getMonth(), +m[1], 12); if (d < base) d.setMonth(d.getMonth() + 1); return iso(d); }
+  return '';
+}
+/* Si solo dice "muévelo / pásalo / para…" + fecha, lo mueve directo. Si trae más (lo que dijeron), se lo pasa a María */
+const SOLO_MOVER_ = /^(muevelo|muevelos|movelo|pasalo|pasala|cambialo|reagendalo|reagendar|recorrelo|ponlo|dejalo|mover|pasar|para|al|el|a la|pa)\b/;
+async function decirSeg(x, texto, el) {
+  texto = String(texto || '').trim(); if (!texto) return;
+  const plano = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), f = fechaDe(texto);
+  if (/^(ya quedo|listo|ya esta|hecho|ya lo hizo|terminado)\b/.test(plano) && plano.split(' ').length <= 4) {
+    try { await api('segNota', { fila: x.fila, seguimientoActual: x.seguimiento, nota: 'Confirmado: ya quedó.', estado: 'Hecho', aviso: '' }); toast('¡Listo! Marcado como hecho'); cargar(); } catch (e) { toast(e.message); }
+    return true;
+  }
+  if (f && (SOLO_MOVER_.test(plano) || plano.split(' ').length <= 3) && plano.split(' ').length <= 8) {
+    if (el) { el.disabled = true; el.value = 'Moviendo…'; }
+    try { await api('segNota', { fila: x.fila, seguimientoActual: x.seguimiento, nota: 'Se mueve para el ' + dLarga(f) + '.', aviso: f }); toast('Movido para el ' + dLarga(f)); cargar(); }
+    catch (e) { toast('No se movió: ' + e.message); if (el) { el.disabled = false; el.value = texto; } }
+    return true;
+  }
+  return dijeron(x, texto, el);
+}
+/* Hablar: escucha una frase y la manda sola, como si la escribieras */
+function escuchar(input, alTerminar) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { input.focus(); return toast('Usa el micrófono de tu teclado para dictar'); }
+  const r = new SR(); r.lang = 'es-MX'; r.interimResults = true; r.maxAlternatives = 1;
+  const antes = input.placeholder; input.placeholder = 'Te escucho…'; input.value = '';
+  r.onresult = e => { input.value = Array.from(e.results).map(x => x[0].transcript).join(''); };
+  r.onerror = e => { input.placeholder = antes; if (e.error !== 'no-speech' && e.error !== 'aborted') toast('No te escuché (' + e.error + ')'); };
+  r.onend = () => { input.placeholder = antes; if (input.value.trim()) alTerminar(input.value); };
+  try { r.start(); } catch (e) { toast('No pude abrir el micrófono'); }
 }
 /* Lo que escribes en "¿Qué dijeron?" lo entiende María: anota la nota, el compromiso y cuándo volver a preguntar */
 async function dijeron(x, texto, el) {
   texto = String(texto || '').trim(); if (!texto) return;
   if (el) { el.disabled = true; el.value = 'Anotando…'; }
   try {
-    const r = await api('chat', { contexto: 'trabajo', historial: [], mensaje: `Sobre el seguimiento fila ${x.fila} ("${x.seguimiento}", de ${x.responsable || 'tema general'}), en la junta de hoy ${D.hoy}: ${texto}\n\nUsa anotar_seguimiento con fila ${x.fila}: pon en nota lo que dijeron, en compromiso la fecha a la que se comprometieron si la hay, y en junta la fecha en que hay que volver a preguntar (si dice "el lunes", "el próximo lunes", etc.). Si dice que ya quedó, hecho=true. Contesta en una frase corta qué anotaste.` });
+    const r = await api('chat', { contexto: 'trabajo', historial: [], mensaje: `Sobre el seguimiento fila ${x.fila} ("${x.seguimiento}", de ${x.responsable || 'tema general'}), en la junta de hoy ${D.hoy}: ${texto}\n\nUsa anotar_seguimiento con fila ${x.fila}: pon en nota lo que dijeron y en junta UNA sola fecha: cuándo se vuelve a revisar (si dice "el lunes", "el miércoles lo tiene", "la otra semana", etc.). No uses compromiso aparte. Si dice que ya quedó, hecho=true. Contesta en una frase corta qué anotaste.` });
     toast(r.texto || 'Anotado'); cargar();
   } catch (e) { toast('No se anotó: ' + e.message); if (el) { el.disabled = false; el.value = texto; } }
 }
@@ -619,15 +670,19 @@ function detalleSeg(x) {
   const d = $('dlg');
   d.innerHTML = `<form method="dialog" style="padding:4px"><div style="display:flex;gap:10px;align-items:center">${esGeneral(x.responsable) ? '' : avatar(x.responsable)}<div style="flex:1"><div style="font-size:18px;font-weight:600;font-family:var(--fh)">${esc(x.seguimiento)}</div><div style="font-size:12px;color:var(--muted)">${esc(x.responsable || 'Tema general')} · ${esc(x.estado)}${x.aviso ? ' · se revisa el ' + dLarga(x.aviso) : ''}</div></div><button class="btn sm ghost" value="x">Cerrar</button></div>
     <div class="sub">Bitácora</div><div class="hist">${bit(x).slice().reverse().map(b => `<div class="it"><small>${dLarga(b.fecha)}${b.compromiso ? ' · se comprometió para el ' + dLarga(b.compromiso) : ''}</small>${esc(b.nota)}</div>`).join('') || '<div style="font-size:13px;color:var(--muted)">Sin notas todavía.</div>'}</div>
-    <div class="sub">¿Qué pasó?</div>
-    <textarea id="dDijo" rows="3" style="width:100%" placeholder="Ej. Alex dijo que lo hace el miércoles; pregúntale el lunes"></textarea>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px"><button class="btn ghost" type="button" id="dEdit" style="margin-right:auto">Editar datos</button><button class="btn ghost" type="button" id="dJunta">Siguiente junta</button><button class="btn ok" type="button" id="dListo">✓ Ya quedó</button><button class="btn" type="button" id="dOk">Anotar</button></div></form>`;
+    <div class="sub">¿Qué pasó o para cuándo?</div>
+    <textarea id="dDijo" rows="2" style="width:100%" placeholder="Escribe o habla, como un mensaje: muévelo para mañana · pásalo al lunes · Alex dijo que lo tiene el jueves" enterkeyhint="send"></textarea>
+    <button class="btn ghost" type="button" id="dHablar" style="width:100%;margin-top:8px;padding:12px">🎙 Decirlo con voz</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px"><button class="btn ghost" type="button" id="dEdit" style="margin-right:auto">Editar datos</button><button class="btn ghost" type="button" id="dJunta">Siguiente junta</button><button class="btn ok" type="button" id="dListo">✓ Ya quedó</button><button class="btn" type="button" id="dOk">Enviar</button></div></form>`;
   d.showModal();
   $('dEdit').onclick = () => { d.close(); formSeg(x); };
   const rapido = async (datos, msg) => { try { await api('segNota', Object.assign({ fila: x.fila, seguimientoActual: x.seguimiento }, datos)); d.close(); toast(msg); cargar(); } catch (e) { toast(e.message); } };
   $('dListo').onclick = () => rapido({ nota: $('dDijo').value || 'Confirmado: ya quedó.', estado: 'Hecho', aviso: '' }, '¡Listo! Marcado como hecho');
   $('dJunta').onclick = () => { const f = sigHabil(D.hoy); rapido({ nota: $('dDijo').value || ('Se pasa a la junta del ' + dLarga(f) + '.'), aviso: f }, 'Pasado a la junta del ' + dLarga(f)); };
-  $('dOk').onclick = ev => { ev.preventDefault(); const t = $('dDijo').value; if (!t.trim()) return toast('Escribe qué pasó'); d.close(); dijeron(x, t); };
+  const mandar = t => { if (!String(t).trim()) return toast('Escribe o di qué pasó'); d.close(); decirSeg(x, t); };
+  $('dOk').onclick = ev => { ev.preventDefault(); mandar($('dDijo').value); };
+  $('dDijo').onkeydown = ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); mandar($('dDijo').value); } };
+  $('dHablar').onclick = () => escuchar($('dDijo'), mandar);
 }
 
 /* ── Revisor: casos, envíos, backorder ── */
@@ -913,7 +968,8 @@ function enlazar() {
     try { el.disabled = true; await api('segNota', { fila: x.fila, seguimientoActual: x.seguimiento, nota: 'Se pasa a la junta del ' + dLarga(f) + '.', aviso: f }); toast('Pasado a la junta del ' + dLarga(f)); cargar(); } catch (e) { toast(e.message); el.disabled = false; } });
   document.querySelectorAll('[data-jv]').forEach(el => el.onclick = () => { JV.despues = !JV.despues; pintar(); });
   document.querySelectorAll('[data-nuevotema]').forEach(el => el.onclick = () => formSeg({ responsable: 'General', origen: 'Junta diaria 7:15' }));
-  document.querySelectorAll('[data-dijo]').forEach(el => el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); dijeron(segDe(el.dataset.dijo), el.value, el); } });
+  document.querySelectorAll('[data-dijo]').forEach(el => el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); decirSeg(segDe(el.dataset.dijo), el.value, el); } });
+  document.querySelectorAll('[data-hablar]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const el = document.querySelector('[data-dijo="' + b.dataset.hablar + '"]'); escuchar(el, t => decirSeg(segDe(b.dataset.hablar), t, el)); });
   document.querySelectorAll('[data-nuevoq]').forEach(el => el.onclick = () => formSeg({ responsable: el.dataset.nuevoq, origen: 'Junta diaria 7:15' }));
   document.querySelectorAll('.pr[data-tarea] .nm, .gb2[data-tarea]').forEach(el => el.onclick = () => formTarea(D.tareas.find(t => t.id === (el.dataset.tarea || el.closest('[data-tarea]').dataset.tarea))));
 }
@@ -933,12 +989,11 @@ function formSeg(x) {
     <label class="wide">Qué hay que seguir<input name="seguimiento" ${x.fila ? '' : 'required'} value="${esc(x.seguimiento)}"></label>
     <label>Para quién<select name="responsable">${opts(['General', ...D.equipo.filter(e => e !== 'General')], x.responsable || 'Yo (Rubén)')}</select></label>
     <label>Estado<select name="estado">${opts(D.estados, x.estado || 'Pendiente')}</select></label>
-    <label>Fecha límite<input type="date" name="fecha" value="${esc(x.fecha)}"></label>
+    <label>Para cuándo<input type="date" name="fecha" value="${esc(x.aviso || x.fecha)}"></label>
     <label>Origen<select name="origen">${opts(['Junta diaria 7:15', 'Correo', 'Teams', 'Llamada', 'WhatsApp', 'Idea / pendiente'], x.origen || 'Junta diaria 7:15')}</select></label>
-    <label>Preguntarle el<input type="date" name="aviso" value="${esc(x.aviso || (x.fecha ? sigHabil(x.fecha) : ''))}"></label>
     <label>Quién lo cierra<select name="cierra">${opts(D.equipo, x.cierra || 'Yo (Rubén)')}</select></label>
     ${x.fila ? '' : '<label class="wide">Qué dijo (nota)<textarea name="nota" placeholder="Ej. Aaron dijo que lo tiene el jueves"></textarea></label>'}`,
-    f => x.fila ? api('segActualizar', Object.assign(f, { fila: x.fila, seguimientoActual: x.seguimiento })) : api('segCrear', Object.assign(f, { area: 'Trabajo' })));
+    f => { if (f.estado !== 'Hecho') f.aviso = f.fecha || ''; return x.fila ? api('segActualizar', Object.assign(f, { fila: x.fila, seguimientoActual: x.seguimiento })) : api('segCrear', Object.assign(f, { area: 'Trabajo' })); });
 }
 function formProy(p) {
   p = p || {};

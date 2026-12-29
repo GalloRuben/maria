@@ -99,6 +99,7 @@ header .t b{font-family:'Rajdhani','DM Sans',sans-serif;font-weight:700;letter-s
 .cxf{display:grid;gap:8px;margin-top:10px}.cxf input{height:38px;border-radius:6px;border:1px solid rgba(120,220,255,.35);background:rgba(0,0,0,.3);color:#e6f6ff;padding:0 10px;font:inherit;font-size:14px}
 .reglas{margin-top:14px;padding:12px;border-radius:8px;border:1px dashed rgba(120,220,255,.3);font-size:12.5px;color:var(--muted);line-height:1.6}
 #panelChat .msg{margin:4px 0}#panelChat .msg.me{color:#9fb7c9;font-size:13px}#panelChat .msg.ai{color:#e6f6ff}
+.rsb{padding:7px 14px;border-radius:999px;border:1px solid rgba(120,220,255,.45);background:rgba(6,16,30,.8);color:#cfefff;font:600 13px system-ui;cursor:pointer}
 </style>
 </head>
 <body>
@@ -305,15 +306,17 @@ const CONEX = [
 function conexEstado() { if (window.__CONEX_REAL) return window.__CONEX_REAL; let g = {}; try { g = JSON.parse(localStorage.getItem('maria-conex') || '{}'); } catch (e) {} return g; }
 function conexGuardar(g) { try { localStorage.setItem('maria-conex', JSON.stringify(g)); } catch (e) {} }
 let CX_ABIERTO = '';
+const esc2 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function pintarConex() {
   const g = conexEstado();
   $('conexPan').innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><h3 style="flex:1">Conexiones</h3><button class="icon-btn" id="cxX" aria-label="Cerrar" style="width:38px;height:38px">✕</button></div>
   <div style="font-size:13px;color:var(--muted)">Lo que María puede leer para avisarte. Puedes desconectar cualquiera cuando quieras.</div>
-  ${CONEX.map(c => { const e = c.tipo === 'fijo' ? 'ok' : (g[c.k] || {}).estado || 'no'; const txt = { ok: 'Conectado', no: 'Desconectado', pend: 'Esperando permiso' }[e];
+  ${g.__falla ? `<div style="font-size:13px;color:#ffb4b4;margin-top:6px">No pude preguntarle a tu servidor cómo están las conexiones (${esc2(g.__falla)}). Revisa que tengas instalado el Avisos.gs más nuevo y publicada una Nueva versión.</div>` : ''}
+  ${CONEX.map(c => { const e = c.tipo === 'fijo' ? 'ok' : g.__revisando ? 'rev' : g.__falla ? 'nose' : (g[c.k] || {}).estado || 'no'; const txt = { ok: 'Conectado', no: 'Desconectado', pend: 'Esperando permiso', rev: 'Revisando…', nose: 'Sin revisar' }[e];
     return `<div class="cx"><span class="ic">${c.ic}</span><div class="tx"><b>${c.n}</b><small>${c.d}</small>${c.cuenta && e === 'ok' ? `<small style="color:#bdefff">Cuenta: ${c.cuenta}</small>` : ''}${e === 'no' && (g[c.k] || {}).error ? `<small style="color:#ffb4b4">${String(g[c.k].error).replace(/[<>&]/g, '')}</small>` : ''}${e === 'ok' && c.tipo === 'llave' ? '<small style="color:#bdefff">Llave guardada en tu servidor: ●●●●●●●●</small>' : ''}<span class="est ${e}">${txt}</span>
     ${CX_ABIERTO === c.k ? (c.tipo === 'spotify' ? `<div class="cxf"><small>Se abre la ventana de ${c.k === 'spotify' ? 'Spotify' : 'Google'} para que entres y aceptes los permisos. María solo pone, pausa y cambia lo que suena; no borra tus listas.</small><button class="cxb" data-cxok="${c.k}">Entrar con ${c.k === 'spotify' ? 'Spotify' : 'Google'}</button></div>` : c.tipo === 'meta' ? `<div class="cxf"><small>Se abre la ventana de Meta para que entres y escojas tu número, tu página y tu Instagram. Los permisos son para leer mensajes y mandar solo cuando tú lo apruebes.</small><button class="cxb" data-cxok="${c.k}">Entrar con Meta</button></div>` : c.tipo === 'login' ? `<div class="cxf"><small>Se abre la ventana de Microsoft para que entres con ruben.gallo@pickonus.com y aceptes los permisos de solo lectura (correo y calendario). Si TI no ha autorizado la app, queda "esperando permiso".</small><button class="cxb" data-cxok="${c.k}">Entrar con Microsoft</button></div>`
       : `<div class="cxf">${c.campos.map((f, i) => `<input type="${/llave|secreto/i.test(f) ? 'password' : 'text'}" placeholder="${f}" data-cxin="${i}" autocomplete="off">`).join('')}${c.k === 'educacion' ? '<small>Primero, desde la cuenta de la iglesia: Compartir → rubengb93@gmail.com → "Lector".</small>' : ''}<button class="cxb" data-cxok="${c.k}">Guardar y probar</button></div>`) : ''}</div>
-    ${c.tipo === 'fijo' ? '' : e === 'no' ? `<button class="cxb" data-cxabre="${c.k}">${CX_ABIERTO === c.k ? 'Cancelar' : 'Conectar'}</button>` : `<button class="cxb r" data-cxdes="${c.k}">Desconectar</button>`}</div>`; }).join('')}
+    ${c.tipo === 'fijo' || e === 'rev' || e === 'nose' ? '' : e === 'no' ? `<button class="cxb" data-cxabre="${c.k}">${CX_ABIERTO === c.k ? 'Cancelar' : 'Conectar'}</button>` : `<button class="cxb r" data-cxdes="${c.k}">Desconectar</button>`}</div>`; }).join('')}
   <div class="reglas"><b style="color:#bdefff">Reglas de María</b><br>• Todo es <b>solo lectura</b>: nunca manda, contesta ni borra correos, ni cambia órdenes, guías o facturas.<br>• Las llaves se guardan en tu servidor y no se vuelven a mostrar. Nunca las pegues en el chat.<br>• Si una conexión falla, la verás como <b style="color:#ff7b84">desconectada</b>; María nunca dice "todo bien" sin datos.</div>`;
   $('cxX').onclick = () => $('conex').style.display = 'none';
   document.querySelectorAll('[data-cxabre]').forEach(b => b.onclick = () => { CX_ABIERTO = CX_ABIERTO === b.dataset.cxabre ? '' : b.dataset.cxabre; pintarConex(); });
@@ -335,7 +338,15 @@ function preguntar(txt) { txt = txt.trim(); if (!txt) return; $('q').value = '';
   if (a && /muéstrame|muestrame|enséñame|ensename|cómo va|como va|resumen/.test(m)) { const r2 = RESUMEN[a.k] || {}; r.textContent = a.n + ': ' + (r2.lineas || []).slice(0, 2).join('; ') + '. Di "entra" para abrirlo.'; mostrar(a); window.__ultimo = a; }
   else if (/^(entra|ábrelo|abrelo|entrar)\b/.test(m) && window.__ultimo) { r.textContent = 'Va.'; entrar(window.__ultimo); }
   else if (a && /vamos|abre|entra|llévame|quiero|ir a/.test(m)) { r.textContent = 'Va, te llevo a ' + a.n + '.'; mostrar(a); setTimeout(() => entrar(a), 900); }
-  else { const x = window.RESPUESTA ? window.RESPUESTA(txt) : 'Te escucho.'; if (x && x.then) { r.textContent = '…'; x.then(t => { r.textContent = t; }, e => { r.textContent = 'No pude contestar: ' + e.message; }); } else r.textContent = x; } }
+  else { const x = window.RESPUESTA ? window.RESPUESTA(txt) : 'Te escucho.'; if (x && x.then) { r.textContent = '…'; x.then(t => { pintarResp(r, t); }, e => { r.textContent = 'No pude contestar: ' + e.message; }); } else r.textContent = x; } }
+// Ligas e imágenes en la respuesta de María
+function pintarResp(r, t) {
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  r.innerHTML = esc(String(t || '')).replace(/https:\/\/[^\s<)\]]+/g, u => {
+    if (/^https:\/\/drive\.google\.com\/thumbnail\?id=/.test(u.replace(/&amp;/g, '&'))) return '<img src="' + u + '" alt="Imagen de María" style="display:block;max-width:100%;border-radius:12px;margin:8px 0">';
+    return '<a href="' + u + '" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">' + (u.length > 48 ? u.slice(8, 44) + '…' : u.slice(8)) + '</a>';
+  });
+}
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter') preguntar($('q').value); });
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 $('mic').onclick = () => { if (!SR) return toast('Tu navegador no deja dictar; escribe.'); const rec = new SR(); rec.lang = 'es-MX'; $('mic').classList.add('on'); let fin = ''; rec.onresult = e => { fin = [...e.results].map(r => r[0].transcript).join(' '); $('q').value = fin; }; rec.onend = () => { $('mic').classList.remove('on'); if (fin) preguntar(fin); }; rec.onerror = () => $('mic').classList.remove('on'); rec.start(); };
@@ -383,7 +394,7 @@ window.callarMaria = () => { try { if (window.__vozAudio) window.__vozAudio.paus
   window.RESPUESTA = async txt => {
     const r = await api('chat', { mensaje: txt, historial: hist.slice(-10) });
     hist.push({ rol: 'rubén', texto: txt }, { rol: 'maria', texto: r.texto });
-    hablarP(r.texto);
+    hablarP(String(r.texto || '').replace(/https:\/\/\S+/g, '').replace(/\(\s*\)/g, ''));
     if ((r.cambios || []).length) cargar();
     return r.texto;
   };
@@ -396,9 +407,28 @@ window.callarMaria = () => { try { if (window.__vozAudio) window.__vozAudio.paus
   }
   cargar();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
+  // Resúmenes: al tocar el aviso de la mañana/tarde, o con el botón "Mi resumen"
+  async function mostrarResumen(momento) {
+    const resp = $('resp'); resp.style.display = 'block'; resp.textContent = 'Preparando tu resumen…';
+    try {
+      const R = await api('resumen', { momento });
+      resp.innerHTML = `<b style="font-size:15px">${R.titulo}</b><div style="margin:6px 0 10px">${R.lineas.map(x => '<div style="margin:3px 0">' + String(x).replace(/[<>&]/g, '') + '</div>').join('')}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="rsb" id="rsOir">▶ Escúchalo</button>${R.pendientes ? '<button class="rsb" id="rsPasar">Pasar pendientes a la siguiente junta</button>' : ''}<button class="rsb" id="rsHablar">Platicar con María</button></div>`;
+      const texto = R.titulo + '. ' + R.lineas.join('. ').replace(/[^\p{L}\p{N}\s.,:;$%¿?¡!—()-]/gu, '');
+      $('rsOir').onclick = () => hablarP(texto);
+      if ($('rsPasar')) $('rsPasar').onclick = async () => { try { const r = await api('pasarPendientes'); toast('✓ Pasé ' + r.movidos + (r.movidos === 1 ? ' tema' : ' temas') + ' a la junta del ' + new Date(r.junta + 'T12:00').toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })); mostrarResumen(momento); } catch (e) { toast(e.message); } };
+      $('rsHablar').onclick = () => $('mic').click();
+    } catch (e) { resp.textContent = 'No pude traer tu resumen: ' + e.message; }
+  }
+  window.mostrarResumen = mostrarResumen;
+  const qsR = new URLSearchParams(location.search).get('resumen');
+  if (qsR) { mostrarResumen(qsR); history.replaceState(null, '', location.pathname); }
+  const rb = document.createElement('button'); rb.className = 'rsb'; rb.textContent = 'Mi resumen'; rb.style.cssText = 'margin:0 auto 8px;display:block';
+  rb.onclick = () => mostrarResumen(new Date().getHours() >= 14 ? 'tarde' : 'manana');
+  $('dock').insertBefore(rb, $('dock').querySelector('.bar2'));
   // Conexiones: el estado real viene del servidor
-  window.__CONEX_REAL = {};
-  const verConex = () => api('conexionesEstado').then(R => { window.__CONEX_REAL = R; if ($('conex').style.display === 'flex') pintarConex(); }).catch(() => {});
+  window.__CONEX_REAL = { __revisando: true };
+  const verConex = () => api('conexionesEstado').then(R => { window.__CONEX_REAL = R; if ($('conex').style.display === 'flex') pintarConex(); }).catch(e => { window.__CONEX_REAL = { __falla: String(e.message || e) }; if ($('conex').style.display === 'flex') pintarConex(); });
   const cfg0 = $('cfgP').onclick; $('cfgP').onclick = () => { cfg0(); verConex(); };
   verConex();
 })();
